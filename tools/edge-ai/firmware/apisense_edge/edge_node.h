@@ -51,6 +51,8 @@ class EdgeNode {
     if (jump) detector_.reset();
   }
   bool hasClock() const { return clock_.valid(); }
+  // Unix seconds now, or 0 while no time was set.
+  uint32_t unixNow(uint32_t nowMs) { return clock_.valid() ? clock_.unixNow(nowMs) : 0; }
 
   // The reset command: forget everything and start a new learning period.
   void resetLearning() {
