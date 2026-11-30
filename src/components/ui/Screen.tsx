@@ -14,6 +14,8 @@ import { router, useFocusEffect } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Badge, IconButton, Label, Row } from ".";
 import { useTheme } from "./theme";
+import { IOS } from "./platform";
+import { IosHeader } from "./IosBars";
 import { scrollToReveal } from "../../services/KeyboardScroll";
 export function Screen({
   children,
@@ -88,6 +90,8 @@ export function Screen({
       };
     }, []),
   );
+  const goBack = () =>
+    router.canGoBack() ? router.back() : router.replace("/dashboard");
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : "height"}
@@ -99,6 +103,15 @@ export function Screen({
     >
       {/* The bar only takes room when it has something to say. */}
       {header && (back || title || action || status) ? (
+        IOS ? (
+          <IosHeader
+            title={title}
+            onBack={back ? goBack : undefined}
+            status={status}
+            action={action}
+            wrap={largeText}
+          />
+        ) : (
         <View
           style={{
             backgroundColor: colors.card,
@@ -123,11 +136,7 @@ export function Screen({
               <IconButton
                 icon="arrow-back"
                 label="Volver"
-                onPress={() =>
-                  router.canGoBack()
-                    ? router.back()
-                    : router.replace("/dashboard")
-                }
+                onPress={goBack}
               />
             ) : title ? (
               // The app's mark, where the back arrow would be. It is only
@@ -155,6 +164,7 @@ export function Screen({
             {action}
           </Row>
         </View>
+        )
       ) : null}
       <View ref={viewport} collapsable={false} style={{ flex: 1 }}>
       <ScrollView

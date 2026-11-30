@@ -14,7 +14,10 @@ import {
   type TextInputProps,
 } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import Ionicons from "@expo/vector-icons/Ionicons";
 import { tokens, useTheme } from "./theme";
+import { font, IOS } from "./platform";
+import { iosIcons } from "./iosIcons";
 
 export type IconName = ComponentProps<typeof MaterialIcons>["name"];
 export function Icon({
@@ -27,6 +30,11 @@ export function Icon({
   size?: number;
 }) {
   const { colors } = useTheme();
+  const symbol = IOS ? iosIcons[name] : undefined;
+  if (symbol)
+    return (
+      <Ionicons name={symbol} size={size} color={color ?? colors.text} accessible={false} />
+    );
   return (
     <MaterialIcons
       name={name}
@@ -48,8 +56,10 @@ export function Label({
   tone,
   maxFontSizeMultiplier,
   selectable,
+  numberOfLines,
 }: {
   children: ReactNode;
+  numberOfLines?: number;
   /** Text a person may want to copy. */
   selectable?: boolean;
   maxFontSizeMultiplier?: number;
@@ -67,6 +77,7 @@ export function Label({
   const { colors } = useTheme();
   return (
     <Text
+      numberOfLines={numberOfLines}
       selectable={selectable}
       accessibilityRole={accessibilityRole}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
@@ -84,7 +95,7 @@ export function Label({
                 : muted
                   ? colors.muted
                   : colors.text),
-          fontFamily: bold ? "JakartaBold" : "Jakarta",
+          ...font(bold),
           fontSize: size,
           lineHeight: size * 1.45,
         },
@@ -146,7 +157,7 @@ export function Button({
   const [focused, setFocused] = useState(false);
   const background = {
     primary: tokens.honey,
-    secondary: colors.card,
+    secondary: IOS ? colors.soft : colors.card,
     audio: tokens.audio,
     sync: tokens.sync,
     ghost: "transparent",
@@ -177,15 +188,15 @@ export function Button({
       onBlur={() => setFocused(false)}
       style={({ pressed, hovered }) => [
         {
-          minHeight: variant === "primary" && !compact ? 52 : 48,
+          minHeight: variant === "primary" && !compact ? (IOS ? 50 : 52) : 48,
           paddingHorizontal: 18,
           paddingVertical: 12,
-          borderRadius: variant === "secondary" ? 12 : 16,
+          borderRadius: IOS || variant === "secondary" ? 12 : 16,
           backgroundColor: background,
           borderWidth: 1,
           borderColor: focused
             ? tokens.blue
-            : variant === "secondary"
+            : variant === "secondary" && !IOS
               ? colors.border
               : "transparent",
           opacity: disabled ? 0.45 : pressed ? 0.7 : hovered ? 0.88 : 1,
@@ -203,7 +214,7 @@ export function Button({
       ) : null}
       <Label
         bold
-        size={13}
+        size={IOS ? 16 : 13}
         color={foreground}
         style={{ flexShrink: 1, textAlign: "center" }}
       >
@@ -263,8 +274,8 @@ export function Field({
         onBlur={() => setFocused(false)}
         style={[
           {
-            minHeight: 52,
-            borderRadius: 12,
+            minHeight: IOS ? 44 : 52,
+            borderRadius: IOS ? 10 : 12,
             borderWidth: focused ? 2 : 1,
             borderColor: error
               ? tokens.danger
@@ -273,8 +284,8 @@ export function Field({
                 : colors.border,
             backgroundColor: colors.soft,
             color: colors.text,
-            fontFamily: "Jakarta",
-            fontSize: 15,
+            ...font(),
+            fontSize: IOS ? 17 : 15,
             padding: 14,
           },
           props.style,
@@ -304,7 +315,7 @@ export function Badge({
     >
       <Text
         style={{
-          fontFamily: "Jakarta",
+          ...font(),
           fontSize: 11,
           color: tone === "neutral" ? colors.muted : colors[`${tone}Text`],
         }}
@@ -424,6 +435,8 @@ export function Segmented<T extends string>({
     const at = offsets.current[value];
     if (scroll && at) strip.current?.scrollTo({ x: Math.max(0, at.x - 24), animated: true });
   }, [value, scroll]);
+  if (IOS && !scroll && !largeText && options.length <= 4 && !options.some((o) => o.description))
+    return <SegmentedTrack value={value} options={options} onChange={onChange} />;
   const chips = options.map((option) => (
     <Pressable
       key={option.value}
@@ -492,6 +505,61 @@ export function Segmented<T extends string>({
     </View>
   );
 }
+/** The iOS segmented control. */
+function SegmentedTrack<T extends string>({
+  value,
+  options,
+  onChange,
+}: {
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (v: T) => void;
+}) {
+  const { colors, dark } = useTheme();
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      style={{
+        flexDirection: "row",
+        padding: 2,
+        borderRadius: 9,
+        backgroundColor: dark ? "#7676803D" : "#7676801F",
+      }}
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ checked: selected }}
+            onPress={() => onChange(option.value)}
+            hitSlop={{ top: 6, bottom: 6 }}
+            style={{
+              flex: 1,
+              minHeight: 32,
+              paddingVertical: 5,
+              paddingHorizontal: 4,
+              borderRadius: 7,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: selected ? (dark ? "#636366" : "#FFFFFF") : "transparent",
+              shadowColor: "#000000",
+              shadowOpacity: selected ? 0.12 : 0,
+              shadowRadius: 4,
+              shadowOffset: { width: 0, height: 2 },
+            }}
+          >
+            <Label size={13} bold={selected} color={colors.text} style={SEGMENT_TEXT}>
+              {option.label}
+            </Label>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 export function Metric({
   label,
   value,
@@ -513,7 +581,7 @@ export function Metric({
       <Text
         style={{
           color: colors.text,
-          fontFamily: "JakartaBold",
+          ...font(true),
           fontSize: 27,
           fontVariant: ["tabular-nums"],
         }}
@@ -525,5 +593,7 @@ export function Metric({
   );
 }
 const styles = StyleSheet.create({
-  card: { borderRadius: 24, borderWidth: 1, padding: 20, gap: 16 },
+  card: IOS
+    ? { borderRadius: 14, borderWidth: 0, padding: 16, gap: 14 }
+    : { borderRadius: 24, borderWidth: 1, padding: 20, gap: 16 },
 });

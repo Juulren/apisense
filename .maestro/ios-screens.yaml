@@ -1,0 +1,88 @@
+appId: com.apisense.demo
+name: Capturas de las pantallas en iPhone
+---
+# Runs after demo.yaml, which leaves the demo on its entry screen.
+- launchApp
+- extendedWaitUntil:
+    visible: "Entrar a la demo"
+    timeout: 60000
+- takeScreenshot: .artifacts/ios-screens/00-entrada
+- tapOn: "Entrar a la demo"
+- extendedWaitUntil:
+    visible: "Anotar"
+    timeout: 60000
+- takeScreenshot: .artifacts/ios-screens/01-inicio
+- tapOn: { id: "nav-Colmenas" }
+- extendedWaitUntil:
+    visible: "Buscar colmena"
+    timeout: 20000
+- takeScreenshot: .artifacts/ios-screens/02-colmenas
+- scrollUntilVisible:
+    centerElement: false
+    element: { text: "Abrir Colmena 02" }
+- tapOn: "Abrir Colmena 02"
+- extendedWaitUntil:
+    visible: "Anotar"
+    timeout: 20000
+- takeScreenshot: .artifacts/ios-screens/03-colmena
+- tapOn: { id: "fold-admin" }
+- extendedWaitUntil:
+    visible: "Cambiar nombre"
+    timeout: 15000
+- takeScreenshot: .artifacts/ios-screens/04-menu
+- tapOn: "Cambiar nombre"
+- extendedWaitUntil:
+    visible: "Guardar nombre"
+    timeout: 15000
+- takeScreenshot: .artifacts/ios-screens/05-cambiar-nombre
+- tapOn: "Volver"
+- tapOn: { id: "nav-Ajustes" }
+- extendedWaitUntil:
+    visible: "Apariencia"
+    timeout: 20000
+- takeScreenshot: .artifacts/ios-screens/06-ajustes
+- scrollUntilVisible:
+    centerElement: false
+    element: { id: "settings-report" }
+- takeScreenshot: .artifacts/ios-screens/07-ajustes-abajo
+- tapOn: { id: "settings-report" }
+- extendedWaitUntil:
+    visible: "Enviar reporte"
+    timeout: 15000
+- takeScreenshot: .artifacts/ios-screens/08-reporte
+- tapOn: "Volver"
+- scrollUntilVisible:
+    direction: UP
+    centerElement: false
+    element: { id: "settings-apiary" }
+- tapOn: { id: "settings-apiary" }
+- extendedWaitUntil:
+    visible: "Nombre del apiario"
+    timeout: 15000
+- takeScreenshot: .artifacts/ios-screens/09-mi-apiario
+- tapOn: { id: "apiary-location" }
+- extendedWaitUntil:
+    visible: "Usar esta ubicación"
+    timeout: 20000
+# The map's pictures come from the network.
+- waitForAnimationToEnd:
+    timeout: 15000
+- takeScreenshot: .artifacts/ios-screens/10-ubicacion
+- tapOn: "Volver"
+- tapOn: "Volver"
+- scrollUntilVisible:
+    centerElement: false
+    element: { id: "auto-status-toggle" }
+- tapOn: { id: "auto-status-toggle" }
+- tapOn: { id: "nav-Colmenas" }
+- scrollUntilVisible:
+    centerElement: false
+    element: { text: "Abrir Colmena 02" }
+- tapOn: "Abrir Colmena 02"
+- extendedWaitUntil:
+    visible: "Pendiente"
+    timeout: 15000
+- tapOn: { id: "status-pending" }
+- takeScreenshot: .artifacts/ios-screens/11-estado-manual
+- tapOn: { id: "nav-Colmenas" }
+- takeScreenshot: .artifacts/ios-screens/12-colmenas-con-estado

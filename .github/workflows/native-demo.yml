@@ -31,6 +31,10 @@ on:
         description: Compilar y comprobar SQLCipher/SecureStore reales (solo datos sintéticos)
         type: boolean
         default: false
+      iphone:
+        description: Compilar la app real para iPhone (.ipa sin firmar) y abrirla en el simulador
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -196,8 +200,127 @@ jobs:
             .artifacts/*.png
             .artifacts/*.plist
             .artifacts/ios-maestro/
+            .artifacts/ios-screens/
             .artifacts/ios-diagnostics/
           retention-days: 14
+          include-hidden-files: true
+  iphone-ipa:
+    # The real app for a real phone, unsigned: whoever installs it signs it with
+    # their own Apple ID. It carries the same public address and key as the APK.
+    if: ${{ inputs.iphone }}
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      EXPO_PUBLIC_DEMO_ONLY: "0"
+      EXPO_PUBLIC_SECURITY_QA: "0"
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.APISENSE_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.APISENSE_SUPABASE_PUBLIC_KEY }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: node scripts/check-release-config.mjs
+      - run: npx expo prebuild --platform ios --no-install
+      - name: A free Apple ID must be able to sign it
+        run: |
+          python3 - <<'PY'
+          import plistlib
+          with open('ios/Apisense/Apisense.entitlements', 'rb') as source:
+              found = plistlib.load(source)
+          print('Permisos especiales de la app:', sorted(found) or 'ninguno')
+          assert 'aps-environment' not in found, 'Quedó el permiso de notificaciones de pago'
+          PY
+      - run: pod install --project-directory=ios
+      - name: Build for a real iPhone without signing
+        run: |
+          mkdir -p .artifacts
+          set -o pipefail
+          xcodebuild -workspace ios/Apisense.xcworkspace -scheme Apisense -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath .artifacts/ios-device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee .artifacts/ios-device.log | tail -40
+      - name: Check and package the .ipa
+        run: |
+          APP=.artifacts/ios-device/Build/Products/Release-iphoneos/Apisense.app
+          python3 scripts/verify-native-policy.py ios "$APP/Info.plist"
+          python3 - "$APP" <<'PY'
+          import base64, json, os, re, sys
+          bundle = open(os.path.join(sys.argv[1], 'main.jsbundle'), 'rb').read()
+          for mark in (b'BEGIN PRIVATE KEY', b'gserviceaccount.com'):
+              assert mark not in bundle, 'La app lleva algo privado'
+          # supabase-js holds the text 'sb_secret_' to tell kinds of key apart, and the
+          # bytecode glues it to other words: only a random-looking one is a key.
+          for found in re.findall(rb'sb_secret_([A-Za-z0-9_-]{20,40})', bundle):
+              assert sum(48 <= c <= 57 for c in found) < 3, 'Hay una clave secreta de Supabase'
+          for token in re.findall(rb'eyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.', bundle):
+              claims = json.loads(base64.urlsafe_b64decode(token + b'=' * (-len(token) % 4)))
+              assert claims.get('role') != 'service_role', 'Hay una clave de servidor'
+          assert os.environ['EXPO_PUBLIC_SUPABASE_URL'].encode() in bundle, 'No es la app real'
+          print('Sin claves privadas y apunta al proyecto real')
+          PY
+          mkdir -p Payload && cp -R "$APP" Payload/
+          ditto -c -k --sequesterRsrc --keepParent Payload .artifacts/Apisense-ios-sin-firmar.ipa
+          ls -l .artifacts/Apisense-ios-sin-firmar.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apisense-iphone
+          path: .artifacts/Apisense-ios-sin-firmar.ipa
+          retention-days: 7
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: apisense-iphone-registro
+          path: .artifacts/ios-device.log
+          retention-days: 7
+          include-hidden-files: true
+  iphone-real-simulador:
+    # The real app (not the demo) opens on a simulator, so that it is not tried for
+    # the first time on a phone nobody can debug. No account is used.
+    if: ${{ inputs.iphone }}
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      EXPO_PUBLIC_DEMO_ONLY: "0"
+      EXPO_PUBLIC_SECURITY_QA: "0"
+      EXPO_PUBLIC_SUPABASE_URL: ${{ vars.APISENSE_SUPABASE_URL }}
+      EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.APISENSE_SUPABASE_PUBLIC_KEY }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install --project-directory=ios
+      - run: bash scripts/prepare-demo-simulator.sh Apisense com.apisense.app
+      - name: Build and open the real app
+        run: |
+          mkdir -p .artifacts
+          set -o pipefail
+          xcodebuild -workspace ios/Apisense.xcworkspace -scheme Apisense -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath .artifacts/ios-sim CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual build 2>&1 | tee .artifacts/ios-sim.log | tail -40
+          DEVICE_ID=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; print(next(d["udid"] for group in json.load(sys.stdin)["devices"].values() for d in group if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE_ID"
+          xcrun simctl bootstatus "$DEVICE_ID" -b
+          xcrun simctl install "$DEVICE_ID" .artifacts/ios-sim/Build/Products/Release-iphonesimulator/Apisense.app
+          xcrun simctl launch "$DEVICE_ID" com.apisense.app
+          sleep 40
+          xcrun simctl io "$DEVICE_ID" screenshot .artifacts/real-entrada.png
+          # Listed first and searched after: piping into 'grep -q' fails under pipefail even on a match.
+          RUNNING=$(xcrun simctl spawn "$DEVICE_ID" launchctl list)
+          grep -q 'UIKitApplication:com.apisense.app' <<<"$RUNNING" || { echo '::error::La app real se cerró al abrir'; exit 1; }
+          xcrun simctl spawn "$DEVICE_ID" log show --last 3m --style compact --predicate 'process == "Apisense"' > .artifacts/real-runtime.log 2>&1 || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apisense-iphone-simulador-real
+          path: |
+            .artifacts/*.png
+            .artifacts/*.log
+          retention-days: 7
           include-hidden-files: true
   field:
     if: inputs.field_app

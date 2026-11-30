@@ -9,8 +9,9 @@ import { useApp } from "../../state/AppProvider";
 import { useTask } from "../../state/useTask";
 import { useDoneSound } from "../../state/useDoneSound";
 
-/** The Android version and the phone's model: what helps to find a fault. */
+/** The system's version and, on Android, the phone's model: what helps to find a fault. */
 function phone() {
+  if (Platform.OS === "ios") return `iOS ${Platform.Version}`;
   if (Platform.OS !== "android") return Platform.OS;
   const { Release, Manufacturer, Model } = Platform.constants;
   return `Android ${Release} · ${Manufacturer} ${Model}`;

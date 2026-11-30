@@ -10,6 +10,8 @@ import { router, usePathname, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Icon, Label, Row, type IconName } from ".";
 import { useTheme } from "./theme";
+import { IOS } from "./platform";
+import { IosTabBar } from "./IosBars";
 import { useApp } from "../../state/AppProvider";
 
 // Material 3 navigation bar: the whole destination is the touch target (about
@@ -101,6 +103,19 @@ export function BottomNav() {
     item.prefix.some((prefix) => matches(path, prefix)),
   );
   if (!workspace || busy || !visible || keyboardVisible) return null;
+  if (IOS)
+    return (
+      <IosTabBar
+        bottom={inset.bottom}
+        tabs={items.map((item) => ({
+          label: item.label,
+          selected: item.prefix.some((prefix) => matches(path, prefix)),
+          onPress: () => {
+            if (path !== item.route) router.navigate(item.route);
+          },
+        }))}
+      />
+    );
   return (
     <View
       style={{

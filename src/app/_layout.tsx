@@ -3,10 +3,35 @@ import { useFonts } from "expo-font";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { ActivityIndicator, View } from "react-native";
 import { BottomNav } from "../components/ui/BottomNav";
+import { IOS } from "../components/ui/platform";
 import { ThemeProvider, useTheme } from "../components/ui/theme";
 import { AppProvider } from "../state/AppProvider";
 import { usePushRegistration } from "../state/usePush";
 import { useReminderSchedule } from "../state/useReminders";
+
+// Screens opened from another one.
+const DRILL_INS = [
+  "hive/[id]",
+  "inspection",
+  "pairing",
+  "rename-hive",
+  "settings/location",
+  "settings/account",
+  "settings/apiary",
+  "admin/index",
+  "admin/user/[id]",
+  "settings/report",
+  "admin/reports",
+  "admin/hive",
+  "forgot-password",
+  "ui-catalog",
+];
+// On iPhone they come in the system's way and a swipe from the edge goes back.
+// The swipe is off elsewhere: the three main screens share the stack, and it
+// would jump to the tab visited before.
+const drillIn = IOS
+  ? ({ animation: "default", gestureEnabled: true } as const)
+  : ({ animation: "slide_from_right", animationDuration: 250 } as const);
 
 // Peer destinations (the bottom bar) cross-fade, like Material "fade through".
 // Drill-in screens slide in. The bar lives here, outside the Stack, so it stays
@@ -24,64 +49,12 @@ function Shell() {
             animation: "fade",
             animationDuration: 200,
             contentStyle: { backgroundColor: colors.background },
+            gestureEnabled: !IOS,
           }}
         >
-          <Stack.Screen
-            name="hive/[id]"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="inspection"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="pairing"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="rename-hive"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="settings/location"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="settings/account"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="settings/apiary"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="admin/index"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="admin/user/[id]"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="settings/report"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="admin/reports"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="admin/hive"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="forgot-password"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
-          <Stack.Screen
-            name="ui-catalog"
-            options={{ animation: "slide_from_right", animationDuration: 250 }}
-          />
+          {DRILL_INS.map((name) => (
+            <Stack.Screen key={name} name={name} options={drillIn} />
+          ))}
         </Stack>
       </View>
       <BottomNav />

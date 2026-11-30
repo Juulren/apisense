@@ -14,6 +14,7 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
+import { IOS } from "./platform";
 
 export const tokens = {
   honey: "#F59E0B",
@@ -58,6 +59,15 @@ const palettes = {
     dangerText: "#FCA5A5",
   },
 };
+// iOS grouped backgrounds and labels; the brand's honey stays.
+if (IOS) {
+  Object.assign(palettes.light, {
+    background: "#F2F2F7", text: "#111113", muted: "#636366", border: "#D1D1D6", soft: "#E9E9EE",
+  });
+  Object.assign(palettes.dark, {
+    background: "#000000", card: "#1C1C1E", text: "#FFFFFF", muted: "#AEAEB2", border: "#38383A", soft: "#2C2C2E",
+  });
+}
 export type ThemePreference = "light" | "dark" | "system";
 type Theme = {
   colors: typeof palettes.light;

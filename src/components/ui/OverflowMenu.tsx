@@ -1,7 +1,16 @@
 import { useRef, useState } from "react";
-import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
+import {
+  ActionSheetIOS,
+  findNodeHandle,
+  Modal,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Icon, IconButton, Label, type IconName } from "./index";
 import { useTheme } from "./theme";
+import { IOS } from "./platform";
 
 export interface MenuItem {
   label: string;
@@ -14,7 +23,8 @@ export interface MenuItem {
 
 /**
  * The three dots. Their options open next to them and close on a tap anywhere
- * else or with Android's Back, without moving the screen underneath.
+ * else or with Android's Back, without moving the screen underneath. On iPhone
+ * they are the system's action sheet.
  */
 export function OverflowMenu({
   label,
@@ -25,15 +35,31 @@ export function OverflowMenu({
   items: MenuItem[];
   testID?: string;
 }) {
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   const { width } = useWindowDimensions();
   const anchor = useRef<View>(null);
   const [place, setPlace] = useState<{ top: number; right: number } | null>(null);
   const close = () => setPlace(null);
-  const open = () =>
-    anchor.current?.measureInWindow((x, y, w, h) =>
-      setPlace({ top: y + h, right: Math.max(8, width - x - w) }),
+  const sheet = () => {
+    const danger = items.findIndex((item) => item.danger);
+    ActionSheetIOS.showActionSheetWithOptions(
+      {
+        options: [...items.map((item) => item.label), "Cancelar"],
+        cancelButtonIndex: items.length,
+        destructiveButtonIndex: danger >= 0 ? danger : undefined,
+        userInterfaceStyle: dark ? "dark" : "light",
+        // An iPad hangs the sheet from the button and fails without it.
+        anchor: findNodeHandle(anchor.current) ?? undefined,
+      },
+      (chosen) => items[chosen]?.onPress(),
     );
+  };
+  const open = () =>
+    IOS
+      ? sheet()
+      : anchor.current?.measureInWindow((x, y, w, h) =>
+          setPlace({ top: y + h, right: Math.max(8, width - x - w) }),
+        );
   return (
     // Not collapsed away by Android, so that it can be measured.
     <View ref={anchor} collapsable={false}>

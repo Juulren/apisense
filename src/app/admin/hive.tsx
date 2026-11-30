@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Share, Text } from "react-native";
+import { Alert, Share, Text, Platform } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { AdminScreen, Pending } from "../../components/AdminScreen";
 import { Empty } from "../../components/AppScreen";
@@ -336,7 +336,7 @@ function ComputerCard({ devEui }: { devEui: string }) {
             selectable
             testID="admin-computer-lines"
             style={{
-              fontFamily: "monospace",
+              fontFamily: Platform.OS === "ios" ? "Menlo" : "monospace",
               fontSize: 12,
               lineHeight: 18,
               color: colors.text,
