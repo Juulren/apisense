@@ -1,6 +1,8 @@
 # Plan: Apisense para iPhone (estilo Cupertino) en menos de 6 horas
 
-Escrito el 30 nov 2026, partiendo de la app 0.4.3. **Todavía no se ha cambiado nada para iOS.**
+Escrito el 30 nov 2026, partiendo de la app 0.4.3.
+
+**Estado (30 nov): fases 0 a 5 hechas en la rama `ios/cupertino`.** Diseño Cupertino y ajustes aplicados; el recorrido de demostración pasa en el simulador, con capturas de las pantallas en claro y oscuro (mapa incluido); la app real abre en el simulador; el `.ipa` sin firmar se genera y pasa sus comprobaciones. En esa vuelta, el trabajo de la app real quedó en rojo por un error de la comprobación (ya corregido, **sin volver a ejecutar**). **Falta la fase 6:** instalar en el iPhone y probar. Decisiones tomadas: iPhone real, sin Mac ni Apple Developer (ruta B).
 
 ## 1. Objetivo
 

@@ -309,7 +309,9 @@ jobs:
           xcrun simctl launch "$DEVICE_ID" com.apisense.app
           sleep 40
           xcrun simctl io "$DEVICE_ID" screenshot .artifacts/real-entrada.png
-          xcrun simctl spawn "$DEVICE_ID" launchctl list | grep -q 'UIKitApplication:com.apisense.app' || { echo '::error::La app real se cerró al abrir'; exit 1; }
+          # Listed first and searched after: piping into 'grep -q' fails under pipefail even on a match.
+          RUNNING=$(xcrun simctl spawn "$DEVICE_ID" launchctl list)
+          grep -q 'UIKitApplication:com.apisense.app' <<<"$RUNNING" || { echo '::error::La app real se cerró al abrir'; exit 1; }
           xcrun simctl spawn "$DEVICE_ID" log show --last 3m --style compact --predicate 'process == "Apisense"' > .artifacts/real-runtime.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
