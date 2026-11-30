@@ -61,7 +61,7 @@ function RenameForm({ hive }: { hive: Hive }) {
         <Label accessibilityLiveRegion="polite">{task.message}</Label>
       ) : null}
       <Label muted size={12}>
-        Si regresas con la flecha o con «Atrás», no se cambia nada.
+        Si regresas sin guardar, no se cambia nada.
       </Label>
     </>
   );

@@ -18,3 +18,13 @@ if [ "${EXPO_PUBLIC_SECURITY_QA:-0}" = "1" ]; then
   "$HOME/.maestro/bin/maestro" --device "$device_id" test --format junit --output .artifacts/ios-security.xml --test-output-dir .artifacts/ios-security-maestro .maestro/security.yaml
 fi
 "$HOME/.maestro/bin/maestro" --device "$device_id" test --format junit --output .artifacts/ios-demo.xml --test-output-dir .artifacts/ios-maestro .maestro/demo.yaml
+# Pictures of every screen, light and dark. They are for looking at: a missed one
+# is reported, and does not turn a working build into a failed one.
+pictures() {
+  "$HOME/.maestro/bin/maestro" --device "$device_id" test --test-output-dir .artifacts/ios-maestro "$1" ||
+    echo "::warning::Capturas incompletas: $1"
+}
+pictures .maestro/ios-screens.yaml
+xcrun simctl ui "$device_id" appearance dark
+pictures .maestro/ios-screens-dark.yaml
+xcrun simctl ui "$device_id" appearance light

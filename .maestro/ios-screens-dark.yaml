@@ -1,0 +1,23 @@
+appId: com.apisense.demo
+name: Capturas en modo oscuro en iPhone
+---
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: "Entrar a la demo"
+    timeout: 60000
+- tapOn: "Entrar a la demo"
+- extendedWaitUntil:
+    visible: "Anotar"
+    timeout: 60000
+- takeScreenshot: .artifacts/ios-screens/20-oscuro-inicio
+- tapOn: { id: "nav-Colmenas" }
+- extendedWaitUntil:
+    visible: "Buscar colmena"
+    timeout: 20000
+- takeScreenshot: .artifacts/ios-screens/21-oscuro-colmenas
+- tapOn: { id: "nav-Ajustes" }
+- extendedWaitUntil:
+    visible: "Apariencia"
+    timeout: 20000
+- takeScreenshot: .artifacts/ios-screens/22-oscuro-ajustes

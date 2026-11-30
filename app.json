@@ -54,7 +54,8 @@
         }
       ],
       "./plugins/with-small-release",
-      "./plugins/with-notification-icon"
+      "./plugins/with-notification-icon",
+      "./plugins/with-ios-free-signing"
     ],
     "experiments": {
       "typedRoutes": true

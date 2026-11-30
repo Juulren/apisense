@@ -16,6 +16,7 @@ import { startAt } from "../../state/startAt";
 import { syncProblem } from "../../services/HeaderStatus";
 import { playDone } from "../../services/sounds";
 import { LinkRow } from "../../components/LinkRow";
+import { IOS } from "../../components/ui/platform";
 import { AUTO_STATUS_KEY, hiveStatusSettings } from "../../services/HiveMarks";
 import { RemindersCard } from "../../components/RemindersCard";
 import { useAccess } from "../../state/useAccess";
@@ -106,6 +107,15 @@ export default function Settings() {
           }}
         />
       </Card>
+      {IOS ? (
+        <Card style={{ gap: 4 }}>
+          <Label bold>Alertas del nodo</Label>
+          <Label muted size={13}>
+            En iPhone las ves dentro de la app. Los avisos con la app cerrada
+            solo llegan en Android.
+          </Label>
+        </Card>
+      ) : null}
       <RemindersCard />
       <Card style={{ padding: 16 }}>
         <Toggle

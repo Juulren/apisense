@@ -1,0 +1,40 @@
+// On iPhone the same icon names are drawn with iOS-style symbols (Ionicons).
+// A name that is not here keeps its Material drawing.
+import type { ComponentProps } from "react";
+import type Ionicons from "@expo/vector-icons/Ionicons";
+
+export const iosIcons: Partial<Record<string, ComponentProps<typeof Ionicons>["name"]>> = {
+  "arrow-back": "chevron-back",
+  "chevron-right": "chevron-forward",
+  "expand-more": "chevron-down",
+  "expand-less": "chevron-up",
+  "more-vert": "ellipsis-horizontal-circle",
+  add: "add",
+  remove: "remove",
+  close: "close",
+  check: "checkmark",
+  "check-box": "checkbox",
+  search: "search",
+  map: "map-outline",
+  place: "location",
+  person: "person-circle-outline",
+  lock: "lock-closed-outline",
+  send: "paper-plane",
+  logout: "log-out-outline",
+  link: "link-outline",
+  edit: "create-outline",
+  "edit-note": "create-outline",
+  "save-alt": "download-outline",
+  "delete-outline": "trash-outline",
+  "delete-forever": "trash",
+  "bug-report": "bug-outline",
+  "admin-panel-settings": "shield-checkmark-outline",
+  warning: "warning",
+  "warning-amber": "warning-outline",
+  "report-problem": "warning-outline",
+  "info-outline": "information-circle-outline",
+  schedule: "time-outline",
+  "remove-circle-outline": "remove-circle-outline",
+  "cloud-off": "cloud-offline-outline",
+  "cloud-queue": "cloud-outline",
+};
