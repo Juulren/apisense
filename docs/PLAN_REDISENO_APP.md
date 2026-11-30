@@ -10,6 +10,15 @@
 5. Botones de al menos 48 dp (52 dp los principales, como hoy), texto grande del teléfono respetado, nada cortado en pantallas angostas.
 6. Se conserva, en corto: que «sonido diferente» **no es un diagnóstico**; «Aún no juzga»; la cifra de confianza; el aviso de datos de demostración; el permiso para enviar la ubicación al clima y al buscar un lugar; que hay que tener la sesión iniciada antes de salir sin señal; y las confirmaciones al borrar.
 
+## Peso y limpieza (28 nov)
+- Se quitaron **ONNX, Bluetooth, MQTT, NativeWind/Tailwind y la librería de mapas** (con sus permisos de Bluetooth). Se conserva el código TypeScript de audio que aún usan la demo, la validación y el nodo.
+- **Fallo corregido:** en el APK anterior, **tocar «Mapa» cerraba la app** (faltaba una clave de Google Maps). Ahora hay un croquis con las coordenadas y el botón «Abrir en Google Maps».
+- El APK usa R8 y librerías comprimidas, sin reducir recursos (fuentes, sonido y logo se buscan por nombre). La compilación de GitHub genera además un APK solo arm64.
+- **Ojo al compilar en la PC:** Metro reutiliza archivos con la configuración de la compilación anterior. Un APK real compilado después de la demo salió como demo; `comprobar-apk.py` (en `C:\apisense\.tools`) lo rechaza y el guion aparta la caché. GitHub empieza siempre desde cero.
+- **Resultado (APK 0.3.3 compilado en la PC):** de **173.2 MB** (el de GitHub, con dos arquitecturas) a **26.8 MB** (solo teléfono), con la misma firma. Instalado como actualización en el emulador: abre con la cuenta y la sesión anteriores, y funcionan Inicio, Colmenas, Mapa y Administración, sin cierres. La demo ligera se recorrió hasta Mapa y Anotar. **Sin probar:** teléfono físico, iniciar y cerrar sesión, sonido, «Abrir en Google Maps», sin señal con este APK, y el arreglo del nombre de apiario que salía cortado en el selector.
+- **Pruebas:** 511 de la app y el servidor, 78 de Python, 247 del código del nodo en C++ y la revisión de tipos. Tres corridas del día ejecutaron un archivo menos sin avisar y no se averiguó la causa; las tres últimas, comparando la lista, corrieron los 47.
+- **No hecho:** lo de velocidad (puntos 1 a 3 de «Rendimiento»: no redibujar si nada cambió, no leer tablas sin uso y repartir el estado).
+
 ## Pantalla por pantalla
 | Pantalla | Hoy | Propuesta |
 |---|---|---|
@@ -110,6 +119,8 @@ Abrir una colmena sigue llevando a su detalle.
 - Icono del APK: Stitch solo exporta el logo a 200 × 200, así que se redibujó en grande (`scripts/make-icons.py`) a partir de esa imagen. Se comprueba en el APK de GitHub: la compilación local de la demo no regenera los iconos.
 
 **Probado en el emulador con la demo:** el icono arriba en Inicio y Ajustes; Anotar desde Inicio (sin colmena elegida y «Guardar» apagado) y desde una colmena (con «Cambiar»); la pregunta al regresar con tecla, gesto y flecha; guardar; salir de la demo con una nota pendiente; y Sonidos, que se recuerda al reiniciar (apagado no reproduce; encendido, el emulador registra el tono, **sin haberlo oído**). **Sin probar:** nada de lo que pide una cuenta en el APK (entrar sin señal, Entrar, Crear cuenta y sus errores, cerrar sesión), el silencio del teléfono, y los flujos Maestro. No hay flujo nuevo para la pregunta de descartar ni para abrir sin señal.
+
+**Probado después con el APK de GitHub (da5bddb) y la cuenta real, en el emulador:** en modo avión y con la sesión sin renovar desde hacía unas 9 horas, la versión anterior mostraba la bienvenida con un error técnico y la nueva abre directamente los datos (también al reabrir). Al volver la red se actualizó sin pedir contraseña. El icono se ve en el teléfono. En un usuario temporal de Android: Entrar, su validación sin datos, Crear cuenta y regresar con el botón. **No** se probó iniciar sesión, crear una cuenta ni cerrar sesión de verdad.
 
 ## Regresar (26 nov)
 **Regla:** regresar (botón o gesto de Android) lleva a la pantalla que se veía antes; los botones «Volver» hacen lo mismo. En la primera pantalla de la sesión, Android sale de la app. Entrar o salir de la cuenta empieza un historial nuevo (`startAt`).
