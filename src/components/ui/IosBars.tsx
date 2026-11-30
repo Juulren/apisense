@@ -66,6 +66,9 @@ export function IosTabBar({ tabs, bottom }: { tabs: Tab[]; bottom: number }) {
   );
 }
 
+/** What each side of the centred title takes: the badge and the menu fit in it. */
+const SIDE = 112;
+
 export function IosHeader({
   title,
   onBack,
@@ -132,7 +135,7 @@ export function IosHeader({
           accessibilityLabel="Volver"
           onPress={onBack}
           style={({ pressed }) => ({
-            minWidth: 88,
+            width: wrap ? undefined : SIDE,
             minHeight: 48,
             flexDirection: "row",
             alignItems: "center",
@@ -144,10 +147,25 @@ export function IosHeader({
             Atrás
           </Label>
         </Pressable>
-        <Label bold size={17} accessibilityRole="header" style={{ flex: 1, textAlign: "center" }}>
+        <Label
+          bold
+          size={17}
+          numberOfLines={wrap ? undefined : 1}
+          accessibilityRole="header"
+          style={{ flex: 1, textAlign: "center" }}
+        >
           {title ?? ""}
         </Label>
-        <View style={{ minWidth: 88, flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 4 }}>
+        {/* As wide as the back side, so the title stays in the middle. */}
+        <View
+          style={{
+            minWidth: SIDE,
+            flexDirection: "row",
+            justifyContent: "flex-end",
+            alignItems: "center",
+            gap: 4,
+          }}
+        >
           {badge}
           {action}
         </View>

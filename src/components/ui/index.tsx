@@ -56,8 +56,10 @@ export function Label({
   tone,
   maxFontSizeMultiplier,
   selectable,
+  numberOfLines,
 }: {
   children: ReactNode;
+  numberOfLines?: number;
   /** Text a person may want to copy. */
   selectable?: boolean;
   maxFontSizeMultiplier?: number;
@@ -75,6 +77,7 @@ export function Label({
   const { colors } = useTheme();
   return (
     <Text
+      numberOfLines={numberOfLines}
       selectable={selectable}
       accessibilityRole={accessibilityRole}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
@@ -154,7 +157,7 @@ export function Button({
   const [focused, setFocused] = useState(false);
   const background = {
     primary: tokens.honey,
-    secondary: colors.card,
+    secondary: IOS ? colors.soft : colors.card,
     audio: tokens.audio,
     sync: tokens.sync,
     ghost: "transparent",
@@ -190,10 +193,10 @@ export function Button({
           paddingVertical: 12,
           borderRadius: IOS || variant === "secondary" ? 12 : 16,
           backgroundColor: background,
-          borderWidth: IOS && !focused ? 0 : 1,
+          borderWidth: 1,
           borderColor: focused
             ? tokens.blue
-            : variant === "secondary"
+            : variant === "secondary" && !IOS
               ? colors.border
               : "transparent",
           opacity: disabled ? 0.45 : pressed ? 0.7 : hovered ? 0.88 : 1,

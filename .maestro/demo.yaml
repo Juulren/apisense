@@ -20,12 +20,12 @@ name: Demo nativa offline y persistencia
     visible: "Buscar colmena"
     timeout: 15000
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       text: "Abrir Colmena 01"
 - tapOn: "Abrir Colmena 01"
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       text: "Anotar"
 - tapOn: "Anotar"
@@ -34,20 +34,20 @@ name: Demo nativa offline y persistencia
 - inputText: "Inspeccion de prueba nativa persistente"
 - hideKeyboard
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       id: "inspection-save"
 - tapOn:
     id: "inspection-save"
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       text: "Guardada en la demo."
 - assertVisible: "Guardada en la demo."
 # The header arrow: always on screen.
 - tapOn: "Volver"
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       text: "Inspeccion de prueba nativa persistente"
 - takeScreenshot: .artifacts/demo-inspection
@@ -64,12 +64,12 @@ name: Demo nativa offline y persistencia
 - tapOn:
     id: "nav-Colmenas"
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       text: "Abrir Colmena 01"
 - tapOn: "Abrir Colmena 01"
 - scrollUntilVisible:
-    centerElement: true
+    centerElement: false
     element:
       text: "Inspeccion de prueba nativa persistente"
 - takeScreenshot: .artifacts/demo-reopened

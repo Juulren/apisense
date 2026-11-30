@@ -200,6 +200,7 @@ jobs:
             .artifacts/*.png
             .artifacts/*.plist
             .artifacts/ios-maestro/
+            .artifacts/ios-screens/
             .artifacts/ios-diagnostics/
           retention-days: 14
           include-hidden-files: true
@@ -244,10 +245,17 @@ jobs:
           APP=.artifacts/ios-device/Build/Products/Release-iphoneos/Apisense.app
           python3 scripts/verify-native-policy.py ios "$APP/Info.plist"
           python3 - "$APP" <<'PY'
-          import os, sys
+          import base64, json, os, re, sys
           bundle = open(os.path.join(sys.argv[1], 'main.jsbundle'), 'rb').read()
-          for mark in (b'sb_secret_', b'BEGIN PRIVATE KEY', b'gserviceaccount.com'):
+          for mark in (b'BEGIN PRIVATE KEY', b'gserviceaccount.com'):
               assert mark not in bundle, 'La app lleva algo privado'
+          # supabase-js holds the text 'sb_secret_' to tell kinds of key apart, and the
+          # bytecode glues it to other words: only a random-looking one is a key.
+          for found in re.findall(rb'sb_secret_([A-Za-z0-9_-]{20,40})', bundle):
+              assert sum(48 <= c <= 57 for c in found) < 3, 'Hay una clave secreta de Supabase'
+          for token in re.findall(rb'eyJ[A-Za-z0-9_-]{10,}\.(eyJ[A-Za-z0-9_-]{10,})\.', bundle):
+              claims = json.loads(base64.urlsafe_b64decode(token + b'=' * (-len(token) % 4)))
+              assert claims.get('role') != 'service_role', 'Hay una clave de servidor'
           assert os.environ['EXPO_PUBLIC_SUPABASE_URL'].encode() in bundle, 'No es la app real'
           print('Sin claves privadas y apunta al proyecto real')
           PY
@@ -301,10 +309,7 @@ jobs:
           xcrun simctl launch "$DEVICE_ID" com.apisense.app
           sleep 40
           xcrun simctl io "$DEVICE_ID" screenshot .artifacts/real-entrada.png
-          # The confirmation link of the e-mail reaches the open app (a made-up code: it must say so).
-          xcrun simctl openurl "$DEVICE_ID" "apisense://auth/callback?code=codigo-de-prueba"
-          sleep 25
-          xcrun simctl io "$DEVICE_ID" screenshot .artifacts/real-enlace.png
+          xcrun simctl spawn "$DEVICE_ID" launchctl list | grep -q 'UIKitApplication:com.apisense.app' || { echo '::error::La app real se cerró al abrir'; exit 1; }
           xcrun simctl spawn "$DEVICE_ID" log show --last 3m --style compact --predicate 'process == "Apisense"' > .artifacts/real-runtime.log 2>&1 || true
       - uses: actions/upload-artifact@v4
         if: always()
