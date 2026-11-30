@@ -4,7 +4,6 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
   RefreshControl,
   ScrollView,
   TextInput,
@@ -26,6 +25,7 @@ export function Screen({
   action,
   onRefresh,
   pullEnabled = true,
+  scrollEnabled = true,
 }: {
   children: ReactNode;
   title?: string;
@@ -38,6 +38,8 @@ export function Screen({
   onRefresh?: () => Promise<unknown>;
   /** Off while something inside needs the downward drag (the map). */
   pullEnabled?: boolean;
+  /** Off while a drag inside belongs to something else (the map). */
+  scrollEnabled?: boolean;
 }) {
   const { colors } = useTheme();
   const inset = useSafeAreaInsets();
@@ -144,17 +146,11 @@ export function Screen({
             >
               {title ?? ""}
             </Label>
+            {/* It only informs: a touch by accident must not leave the screen. */}
             {status ? (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${status}. Ver estado de sincronización`}
-                // navigate, not push: on Ajustes itself a second copy would make
-                // back seem to do nothing.
-                onPress={() => router.navigate("/settings")}
-                style={{ minHeight: 48, justifyContent: "center" }}
-              >
+              <View accessible accessibilityLabel={status}>
                 <Badge label={status} tone={status === "Demo" ? "blue" : "amber"} />
-              </Pressable>
+              </View>
             ) : null}
             {action}
           </Row>
@@ -163,6 +159,7 @@ export function Screen({
       <View ref={viewport} collapsable={false} style={{ flex: 1 }}>
       <ScrollView
         ref={scroll}
+        scrollEnabled={scrollEnabled}
         keyboardDismissMode="on-drag"
         onScroll={(e) => {
           offset.current = e.nativeEvent.contentOffset.y;

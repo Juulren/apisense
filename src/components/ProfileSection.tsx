@@ -5,6 +5,7 @@ import { useApp } from "../state/AppProvider";
 import { useTask } from "../state/useTask";
 import { useDoneSound } from "../state/useDoneSound";
 import { useAccountEmail } from "../state/useAccountEmail";
+import { useAccess } from "../state/useAccess";
 import { newPasswordProblem } from "../services/Profile";
 import { startAt } from "../state/startAt";
 
@@ -15,6 +16,9 @@ export function ProfileSection() {
     done = useDoneSound();
   const demo = app.workspace?.demo ?? true;
   const email = useAccountEmail(demo);
+  // Offline the role is unknown, but deleting is disabled then anyway.
+  const { access, ready } = useAccess();
+  const protectedAccount = access.role === "superadmin";
   const [draft, setDraft] = useState<string | null>(null),
     [panel, setPanel] = useState<"none" | "password" | "delete">("none"),
     [current, setCurrent] = useState(""),
@@ -117,7 +121,7 @@ export function ProfileSection() {
       {task.message ? (
         <Label accessibilityLiveRegion="polite">{task.message}</Label>
       ) : null}
-      {demo ? null : panel === "delete" ? (
+      {demo ? null : panel === "delete" && !protectedAccount ? (
         <Card style={{ padding: 16 }}>
           <Label bold accessibilityRole="header">
             Borrar mi cuenta
@@ -138,7 +142,7 @@ export function ProfileSection() {
           />
           <Button
             label="Borrar cuenta y datos"
-            variant="secondary"
+            variant="danger"
             icon="delete-forever"
             loading={task.busy}
             disabled={current.length === 0}
@@ -152,13 +156,22 @@ export function ProfileSection() {
           <Button label="Cancelar" variant="ghost" onPress={close} />
         </Card>
       ) : (
-        <Button
-          label="Borrar mi cuenta"
-          variant="secondary"
-          icon="delete-forever"
-          disabled={offline || panel === "password"}
-          onPress={() => setPanel("delete")}
-        />
+        // Apart from the everyday buttons above.
+        <View style={{ gap: 6, marginTop: 16 }}>
+          <Button
+            testID="delete-account"
+            label="Borrar mi cuenta"
+            variant="danger"
+            icon="delete-forever"
+            disabled={!ready || protectedAccount || offline || panel === "password"}
+            onPress={() => setPanel("delete")}
+          />
+          {protectedAccount ? (
+            <Label muted size={12}>
+              Esta es la cuenta del superadministrador: no se puede borrar.
+            </Label>
+          ) : null}
+        </View>
       )}
       {!demo && offline ? (
         <Label muted size={12}>

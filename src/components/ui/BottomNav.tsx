@@ -36,13 +36,13 @@ const items: {
     route: "/hive",
     label: "Colmenas",
     icon: "hive",
-    prefix: ["/hive", "/hives", "/inspection", "/pairing"],
+    prefix: ["/hive", "/hives", "/inspection", "/pairing", "/rename-hive"],
   },
   {
     route: "/settings",
     label: "Ajustes",
     icon: "settings",
-    prefix: ["/settings"],
+    prefix: ["/settings", "/admin"],
   },
 ];
 
@@ -126,7 +126,6 @@ export function BottomNav() {
               key={item.label}
               // Plain native styles only: no ripple, because the platform ripple
               // is rectangular and would not match the round indicator.
-              cssInterop={false}
               testID={`nav-${item.label}`}
               accessibilityRole="tab"
               accessibilityLabel={item.label}

@@ -19,12 +19,6 @@ name: Demo nativa offline y persistencia
 - extendedWaitUntil:
     visible: "Buscar colmena"
     timeout: 15000
-- tapOn: "Mapa"
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      text: "Ubicación de referencia · Demo"
-- takeScreenshot: .artifacts/demo-map
 - scrollUntilVisible:
     centerElement: true
     element:

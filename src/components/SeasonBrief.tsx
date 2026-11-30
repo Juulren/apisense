@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Pressable } from "react-native";
 import { router } from "expo-router";
 import { Card, Icon, Label, Row } from "./ui";
+import { useTheme } from "./ui/theme";
 import { SeasonRing } from "./SeasonRing";
 import type { Apiary } from "../db/types";
 import {
@@ -11,6 +12,7 @@ import {
   phaseLabels,
   phaseOn,
 } from "../services/Seasons";
+import { harvestStatus, parseHarvest } from "../services/Harvest";
 
 /**
  * Where the apiary typically is in the year, in one line at the top of Colmenas.
@@ -18,13 +20,29 @@ import {
  */
 export function SeasonBrief({ apiary }: { apiary: Apiary | undefined }) {
   const [open, setOpen] = useState(false);
+  const { colors } = useTheme();
   if (!apiary) return null;
   const today = new Date();
+  const harvest = harvestStatus(parseHarvest(apiary.seasons_json), today);
   const { calendar } = calendarFor(apiary);
   const position = phaseOn(calendar, today);
   const info = position.info;
   return (
     <>
+      {harvest ? (
+        <Card tone={harvest.now ? "amber" : undefined} style={{ padding: 14 }}>
+          <Row>
+            <Icon
+              name={harvest.now ? "event-available" : "event-note"}
+              size={20}
+              color={harvest.now ? colors.amberText : colors.text}
+            />
+            <Label bold={harvest.now} style={{ flex: 1 }}>
+              {harvest.text}
+            </Label>
+          </Row>
+        </Card>
+      ) : null}
       <Pressable
         testID="fold-season"
         accessibilityRole="button"

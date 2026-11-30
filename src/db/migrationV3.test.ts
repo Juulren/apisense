@@ -324,6 +324,23 @@ describe("local schema v5 (node verdicts and DevEUI)", () => {
     expect(await repository.recentVerdicts(at(2))).toHaveLength(3);
   });
 
+  it("never lets reviewed alerts push a pending one or the latest verdict out of the limit", async () => {
+    const { repository, verdict } = await fixture();
+    const at = (day: number) => `2026-11-${String(day).padStart(2, "0")}T10:00:00.000Z`;
+    await repository.save("edge_verdicts", verdict({ recorded_at: at(1), class_code: 1 }));
+    // Newer alerts, all reviewed after the cut-off, that would fill the limit.
+    for (const day of [2, 3, 5, 6, 7, 8])
+      await repository.save(
+        "edge_verdicts",
+        verdict({ recorded_at: at(day), class_code: 1, review: "seen", reviewed_at: at(12) }),
+      );
+    await repository.save("edge_verdicts", verdict({ recorded_at: at(9), class_code: 0 }));
+    const recent = await repository.recentVerdicts(at(10), 3);
+    expect(recent.map((v) => v.recorded_at)).toEqual([at(9), at(8), at(1)]);
+    // An old alert reviewed after the cut-off is loaded, so the review shows on the screens.
+    expect(await repository.recentVerdicts(at(10))).toHaveLength(8);
+  });
+
   it("prunes only old, synced, unreviewed 'usual sound' verdicts", async () => {
     const { db, repository, verdict } = await fixture();
     const old = "2026-09-01T10:00:00.000Z";

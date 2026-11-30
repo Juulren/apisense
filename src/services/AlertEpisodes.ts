@@ -71,10 +71,15 @@ export const episodeCount = (count: number) =>
   `${count} ${count === 1 ? "aviso" : "avisos"} de sonido diferente`;
 
 const two = (n: number) => String(n).padStart(2, "0");
+/** "09:05", in the phone's time. */
+export function clockText(iso: string) {
+  const d = new Date(iso);
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+}
 /** "22:42" for today, "24/11 09:05" for another day, in the phone's time. */
 export function timeText(iso: string, now = new Date()) {
   const d = new Date(iso);
-  const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
+  const time = clockText(iso);
   return d.toDateString() === now.toDateString()
     ? time
     : `${d.getDate()}/${d.getMonth() + 1} ${time}`;

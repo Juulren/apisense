@@ -1,16 +1,12 @@
 import { useCallback, useState } from "react";
-import { Pressable, View } from "react-native";
-import { router, useFocusEffect, type Href } from "expo-router";
+import { useFocusEffect } from "expo-router";
 import { AppScreen } from "../../components/AppScreen";
 import {
   Button,
   Card,
-  Icon,
   Label,
-  Row,
   Segmented,
   Toggle,
-  type IconName,
 } from "../../components/ui";
 import { useTheme } from "../../components/ui/theme";
 import { useApp } from "../../state/AppProvider";
@@ -19,49 +15,11 @@ import { useAccountEmail } from "../../state/useAccountEmail";
 import { startAt } from "../../state/startAt";
 import { syncProblem } from "../../services/HeaderStatus";
 import { playDone } from "../../services/sounds";
-
-/** A card that opens another screen. */
-function LinkRow({
-  icon,
-  title,
-  caption,
-  label,
-  href,
-  testID,
-}: {
-  icon: IconName;
-  title: string;
-  caption: string;
-  label: string;
-  href: Href;
-  testID: string;
-}) {
-  const { colors } = useTheme();
-  return (
-    <Pressable
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      onPress={() => router.push(href)}
-      style={{ minHeight: 64 }}
-    >
-      <Card style={{ padding: 16 }}>
-        <Row>
-          <Icon name={icon} size={22} />
-          <View style={{ flex: 1 }}>
-            <Label bold size={16}>
-              {title}
-            </Label>
-            <Label muted size={12}>
-              {caption}
-            </Label>
-          </View>
-          <Icon name="chevron-right" size={22} color={colors.muted} />
-        </Row>
-      </Card>
-    </Pressable>
-  );
-}
+import { LinkRow } from "../../components/LinkRow";
+import { AUTO_STATUS_KEY, hiveStatusSettings } from "../../services/HiveMarks";
+import { RemindersCard } from "../../components/RemindersCard";
+import { useAccess } from "../../state/useAccess";
+import { canView } from "../../services/Admin";
 
 export default function Settings() {
   const app = useApp(),
@@ -73,6 +31,7 @@ export default function Settings() {
   // An unanswered "¿Cerrar sesión?" is not waiting on the way back.
   useFocusEffect(useCallback(() => () => setLeaving(false), []));
   const demo = app.workspace?.demo ?? true;
+  const { access } = useAccess();
   const email = useAccountEmail(demo);
   const name = app.data.settings.name || "";
   const apiaries = app.data.apiaries;
@@ -81,6 +40,7 @@ export default function Settings() {
       ? `${apiaries.length} apiarios`
       : (apiaries[0]?.name ?? "Sin apiario");
   const offline = app.data.settings.offline === "1";
+  const autoStatus = hiveStatusSettings(app.data.settings).auto;
   const pending = demo ? 0 : app.data.pending;
   const logout = () =>
     exit.run(async () => {
@@ -105,6 +65,16 @@ export default function Settings() {
         label={`Mi apiario, ${apiaryCaption}`}
         href="/settings/apiary"
       />
+      {canView(access) ? (
+        <LinkRow
+          testID="settings-admin"
+          icon="admin-panel-settings"
+          title="Administración"
+          caption="Usuarios, apiarios y nodos"
+          label="Administración: usuarios, apiarios y nodos"
+          href="/admin"
+        />
+      ) : null}
       <Card style={{ padding: 16, gap: 12 }}>
         <Label bold accessibilityRole="header">
           Apariencia
@@ -121,6 +91,22 @@ export default function Settings() {
           }}
         />
       </Card>
+      <Card style={{ padding: 16 }}>
+        <Toggle
+          testID="auto-status-toggle"
+          label="Estado automático de las colmenas"
+          caption={
+            autoStatus
+              ? "La app lo calcula"
+              : "Lo eliges tú en cada colmena; se guarda en este teléfono"
+          }
+          value={autoStatus}
+          onChange={(v) => {
+            void task.run(() => app.saveSetting(AUTO_STATUS_KEY, v ? "1" : "0"));
+          }}
+        />
+      </Card>
+      <RemindersCard />
       <Card style={{ padding: 16 }}>
         <Toggle
           testID="sounds-toggle"
@@ -156,6 +142,14 @@ export default function Settings() {
           </Label>
         ) : null}
       </Card>
+      <LinkRow
+        testID="settings-report"
+        icon="bug-report"
+        title="Reportar una falla"
+        caption="Cuéntanos qué salió mal"
+        label="Reportar una falla"
+        href="/settings/report"
+      />
       {demo ? (
         <Button
           testID="logout"

@@ -26,10 +26,10 @@ def intersects(a, b):
     return max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3])
 
 
-sync = unique("content-desc", "Demo. Ver estado de sincronización")
+sync = unique("content-desc", "Demo")
 for label in ["Anotar"]:
     if intersects(bounds(unique("text", label)), bounds(sync)):
-        raise SystemExit(f"Large-text header overlaps sync action: {label}")
+        raise SystemExit(f"Large-text header overlaps the status badge: {label}")
 
 controls = []
 selected = 0

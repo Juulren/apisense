@@ -6,7 +6,6 @@ import type { Apiary } from "../db/types";
 // device (HTTPS). No ids, no apiary name, no headers beyond the defaults.
 export const WEATHER_TIMEOUT_MS = 8000;
 export const WEATHER_REFRESH_MS = 60 * 60 * 1000;
-export const WEATHER_LABEL = "Pronóstico/modelo, no medido en el apiario";
 export const MIN_PLACE_QUERY = 3;
 export const PLACE_DEBOUNCE_MS = 500;
 

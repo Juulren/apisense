@@ -42,6 +42,8 @@ export async function openRepository(userId: string) {
   });
   try {
     await db.execAsync(`PRAGMA key = "x'${key}'";`);
+    // Another connection may still be finishing a write: wait for it, do not fail at once.
+    await db.execAsync("PRAGMA busy_timeout = 5000;");
     const cipher = await db.getFirstAsync<{ cipher_version: string }>(
       "PRAGMA cipher_version",
     );

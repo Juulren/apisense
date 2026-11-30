@@ -89,12 +89,24 @@ export class SyncEngine {
     });
     return this.running;
   }
+  /**
+   * What the pull-to-refresh asks for. A run already under way may have read a
+   * table before the newest rows arrived, so one more follows it.
+   */
+  syncNow(): Promise<void> {
+    const current = this.running;
+    if (!current) return this.sync();
+    return current.catch(() => {}).then(() => this.sync());
+  }
   private async run() {
     if (!this.online || this.stopped) {
       this.update({ status: "offline" });
       return;
     }
-    this.update({ status: "syncing", error: null });
+    // A routine run that follows a good one says nothing until it ends: every
+    // change of state redraws the whole app.
+    if (this.state.status !== "idle")
+      this.update({ status: "syncing", error: null });
     try {
       if ((await this.remote.identity()) !== this.owner)
         throw new Error(ACCOUNT_MISMATCH);
@@ -152,14 +164,28 @@ export class SyncEngine {
     const since = lastPulledAt
       ? new Date(Date.parse(lastPulledAt) - 120_000).toISOString()
       : null;
-    for (const table of TABLES) {
+    const going = () => {
+      if (this.stopped || !this.online)
+        throw new Error("Conexión interrumpida durante descarga");
+    };
+    going();
+    // The first page of every table is asked for at once (waiting for one before
+    // asking for the next made every refresh slow). They are still saved in the
+    // order of TABLES: a row never lands before the one it belongs to.
+    const first = TABLES.map((table) => {
+      const page = this.remote.page(table, since, until, 0);
+      // Awaited below in turn: one failing early must not go unheard meanwhile.
+      page.catch(() => {});
+      return page;
+    });
+    for (const [index, table] of TABLES.entries()) {
+      let rows = await first[index]!;
       for (let offset = 0; ;) {
-        if (this.stopped || !this.online)
-          throw new Error("Conexión interrumpida durante descarga");
-        const rows = await this.remote.page(table, since, until, offset);
-        await this.local.applyRemote(table, rows);
+        going();
+        if (rows.length) await this.local.applyRemote(table, rows);
         if (rows.length < 200) break;
         offset += rows.length;
+        rows = await this.remote.page(table, since, until, offset);
       }
     }
     await this.local.setCheckpoint(until);

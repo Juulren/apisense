@@ -50,7 +50,7 @@ name: Pantallas Android con datos sintéticos y tema explícito
 - openLink: apisense:///dashboard
 - scrollUntilVisible:
     element:
-      text: "Nada por revisar"
+      text: "Sin avisos del nodo"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/03-dashboard
 - openLink: apisense:///hives
 - assertVisible: "Buscar colmena"
@@ -59,7 +59,7 @@ name: Pantallas Android con datos sintéticos y tema explícito
 - assertVisible: "Colmena 01"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/05-hive
 - openLink: apisense:///pairing?hiveId=00000000-0000-4000-8000-000000000101
-- assertVisible: "Micrófonos IoT"
+- assertVisible: "Nodo de la colmena"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/08-pairing
 - openLink: apisense:///inspection?hiveId=00000000-0000-4000-8000-000000000101
 - assertVisible:

@@ -1,3 +1,4 @@
+import { cleanHarvest, parseHarvest } from "./Harvest";
 import type { Repository } from "../db/Repository";
 import type { CheckinFrequency, RegionPreset } from "../db/types";
 import {
@@ -37,6 +38,8 @@ export interface ApiaryProfile {
   region_preset: RegionPreset | null;
   /** The calendar the user sees; null means none. */
   calendar: Calendar | null;
+  /** Harvest months, 0-11; left as they were when not given. */
+  harvest?: number[];
 }
 
 const sameCalendar = (a: Calendar, b: Calendar) =>
@@ -67,6 +70,8 @@ export async function saveApiaryProfile(
     profile.region_preset === "yucatan" &&
     calendar !== null &&
     sameCalendar(calendar, yucatanCalendar);
+  const harvest = cleanHarvest(profile.harvest ?? parseHarvest(apiary.seasons_json));
+  const own = calendar && hasMonths && !usesPreset ? calendar : null;
   return repo.save("apiaries", {
     id: apiary.id,
     user_id: apiary.user_id,
@@ -76,7 +81,9 @@ export async function saveApiaryProfile(
     check_interval_minutes: apiary.check_interval_minutes,
     region_preset: profile.region_preset,
     seasons_json:
-      calendar && hasMonths && !usesPreset ? serializeCalendar(calendar) : null,
+      own || harvest.length
+        ? serializeCalendar(own ?? Array.from({ length: 12 }, () => null), harvest)
+        : null,
     weather_enabled: profile.weather_enabled ? 1 : 0,
     checkin_frequency: profile.checkin_frequency,
   });

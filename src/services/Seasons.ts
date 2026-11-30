@@ -222,9 +222,11 @@ export function parseCalendar(json: string | null | undefined): Calendar | null 
     return null;
   }
 }
-export function serializeCalendar(calendar: Calendar) {
+/** `harvest`: the marked months (services/Harvest.ts), kept beside the calendar. */
+export function serializeCalendar(calendar: Calendar, harvest: number[] = []) {
   const json = JSON.stringify({
     v: 1,
+    ...(harvest.length ? { harvest } : {}),
     months: calendar.map((m) =>
       m
         ? {
@@ -298,7 +300,8 @@ const hasCheckin = (i: Inspection) =>
   Boolean(i.activity || i.population || i.stores || i.queen_cells);
 const byNewest = (a: Inspection, b: Inspection) =>
   b.inspected_at.localeCompare(a.inspected_at);
-const daysAgo = (iso: string, today: Date) =>
+/** Calendar days between a moment and today, in the phone's own days. */
+export const daysAgo = (iso: string, today: Date) =>
   Math.floor(
     (Date.parse(`${localDate(today)}T00:00:00Z`) -
       Date.parse(`${localDate(new Date(iso))}T00:00:00Z`)) /

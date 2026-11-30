@@ -48,13 +48,17 @@ export class Repository {
     this.tail = result.catch(() => {});
     return result;
   }
-  private async transaction<T>(action: () => Promise<T>): Promise<T> {
+  private async transaction<T>(
+    action: () => Promise<T>,
+    /** Whether the screens have anything new to read afterwards. */
+    changed: (result: T) => boolean = () => true,
+  ): Promise<T> {
     return this.exclusive(async () => {
       await this.sql.exec("BEGIN IMMEDIATE");
       try {
         const result = await action();
         await this.sql.exec("COMMIT");
-        this.emit();
+        if (changed(result)) this.emit();
         return result;
       } catch (error) {
         await this.sql.exec("ROLLBACK");
@@ -185,22 +189,28 @@ export class Repository {
   }
   /**
    * Node verdicts the app needs, newest first. The table grows with every uplink,
-   * so it is never loaded whole: ALL unreviewed alerts (however old), the latest
-   * verdict of every hive, and alerts since a date. A row limit can therefore
-   * never hide a pending alert or a quiet hive's last message.
+   * so it is never loaded whole: unreviewed alerts (however old), the latest
+   * verdict of every hive, and alerts recorded or reviewed since a date. When
+   * they do not all fit in the limit, each hive's latest comes first, then the
+   * pending alerts, and only then the rest: reviewed ones never push those out.
    */
   async recentVerdicts(since: string, limit = 500) {
     const alerts = `NOT ${quietClassSql()}`;
+    const latest = `id IN (SELECT id FROM (
+                 SELECT id, ROW_NUMBER() OVER (PARTITION BY hive_id ORDER BY recorded_at DESC, id DESC) AS rn
+                 FROM edge_verdicts WHERE deleted_at IS NULL) WHERE rn = 1)`;
     return this.exclusive(() =>
       this.sql.all<EntityMap["edge_verdicts"]>(
-        `SELECT * FROM edge_verdicts WHERE deleted_at IS NULL AND (
-            (${alerts} AND review IS NULL)
-            OR (${alerts} AND recorded_at >= ?)
-            OR id IN (SELECT id FROM (
-                 SELECT id, ROW_NUMBER() OVER (PARTITION BY hive_id ORDER BY recorded_at DESC, id DESC) AS rn
-                 FROM edge_verdicts WHERE deleted_at IS NULL) WHERE rn = 1)
-          ) ORDER BY recorded_at DESC, id DESC LIMIT ?`,
-        [since, limit],
+        `SELECT * FROM edge_verdicts WHERE id IN (
+            SELECT id FROM edge_verdicts WHERE deleted_at IS NULL AND (
+              (${alerts} AND review IS NULL)
+              OR (${alerts} AND (recorded_at >= ? OR reviewed_at >= ?))
+              OR ${latest}
+            ) ORDER BY CASE WHEN ${latest} THEN 0 WHEN ${alerts} AND review IS NULL THEN 1 ELSE 2 END,
+                       recorded_at DESC, id DESC
+            LIMIT ?
+          ) ORDER BY recorded_at DESC, id DESC`,
+        [since, since, limit],
       ),
     );
   }
@@ -212,9 +222,9 @@ export class Repository {
   async verdictDayStats(since: string, tzMinutes: number) {
     const modifier = `${tzMinutes < 0 ? "-" : "+"}${Math.abs(Math.trunc(tzMinutes))} minutes`;
     return this.exclusive(() =>
-      this.sql.all<{ hive_id: string; day: string; total: number; different: number; learning: number }>(
+      this.sql.all<{ hive_id: string; day: string; total: number; different: number; learning: number; last: string }>(
         // total and different count only messages where the node judged; flag 8 = still learning.
-        `SELECT hive_id, date(recorded_at, ?) AS day,
+        `SELECT hive_id, date(recorded_at, ?) AS day, MAX(recorded_at) AS last,
                 SUM(CASE WHEN (flags & 8) = 0 THEN 1 ELSE 0 END) AS total,
                 SUM(CASE WHEN (flags & 8) = 0 AND NOT ${quietClassSql()} THEN 1 ELSE 0 END) AS different,
                 SUM(CASE WHEN (flags & 8) <> 0 THEN 1 ELSE 0 END) AS learning
@@ -324,11 +334,13 @@ export class Repository {
     );
   }
   async setCheckpoint(value: string) {
-    await this.transaction(() =>
-      this.sql.run(
-        "INSERT INTO sync_meta VALUES ('lastPulledAt',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-        [value],
-      ),
+    await this.transaction(
+      () =>
+        this.sql.run(
+          "INSERT INTO sync_meta VALUES ('lastPulledAt',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+          [value],
+        ),
+      () => false,
     );
   }
   async pending(now: string): Promise<QueueItem[]> {
@@ -398,6 +410,7 @@ export class Repository {
   }
   async applyRemote<K extends Table>(table: K, rows: EntityMap[K][]) {
     await this.transaction(async () => {
+      let written = 0;
       for (const remote of rows) {
         const local = (
           await this.sql.all<EntityMap[K]>(
@@ -409,7 +422,11 @@ export class Repository {
           local &&
           (local.synced_at === null ||
             local.updated_at > local.synced_at ||
-            local.updated_at > remote.updated_at)
+            // For microphones with nothing waiting to be sent, the server wins
+            // whatever the clocks say: it may keep its own DevEUI over an upload,
+            // and a phone running ahead would never accept the correction.
+            (table !== "iot_microphones" &&
+              local.updated_at > remote.updated_at))
         )
           continue;
         const row = {
@@ -421,18 +438,39 @@ export class Repository {
           row.local_audio_uri =
             (local as EntityMap["audio_samples"] | undefined)
               ?.local_audio_uri ?? null;
+        // Each sync asks again for the last two minutes: a row that is already
+        // here, to the letter, is nothing new.
+        const known = local as unknown as Dictionary | undefined;
+        if (
+          known &&
+          [...metadata, ...columns[table]].every(
+            (key) => !(key in row) || known[key] === row[key],
+          )
+        )
+          continue;
+        written++;
+        // The server allows a DevEUI on one microphone only, so its row wins:
+        // otherwise a node moved elsewhere would make every download fail.
+        if (table === "iot_microphones" && row.dev_eui)
+          await this.sql.run(
+            "UPDATE iot_microphones SET dev_eui=NULL WHERE dev_eui=? AND id<>?",
+            [row.dev_eui as SqlValue, remote.id],
+          );
         await this.insert(table, row);
       }
-    });
+      return written;
+    }, (written) => written > 0);
   }
   async recoverQueue() {
     await this.transaction(async () => {
+      let queued = 0;
       for (const table of TABLES)
-        await this.sql.run(
+        queued += (await this.sql.run(
           `INSERT INTO sync_queue(table_name,record_id,revision,next_retry_at) SELECT ?,id,local_revision,updated_at FROM ${table} WHERE synced_at IS NULL OR updated_at > synced_at ON CONFLICT(table_name,record_id) DO NOTHING`,
           [table],
-        );
-    });
+        )).changes;
+      return queued;
+    }, (queued) => queued > 0);
   }
   async close() {
     await this.exclusive(() => this.sql.close());

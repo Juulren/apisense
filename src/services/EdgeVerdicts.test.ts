@@ -95,7 +95,6 @@ describe("what the app says about a verdict", () => {
   it("lists node warnings from the flags and recognises alerts", () => {
     expect(nodeWarnings({ flags: 0 } as EdgeVerdict)).toEqual([]);
     expect(nodeWarnings({ flags: 7 } as EdgeVerdict)).toEqual([
-      "tarjeta SD llena",
       "falla del micrófono",
       "batería baja",
     ]);
@@ -142,6 +141,8 @@ describe("verdict counts per day", () => {
       "A 2026-11-20": [3, 1],
       "B 2026-11-19": [1, 0],
     });
+    // Each day says when its latest node message was recorded (the simulator's later one does not count).
+    expect(utc.find((r) => key(r) === "A 2026-11-20")?.last).toBe("2026-11-20T09:00:00.000Z");
     // In Mérida (UTC-6) the 01:00Z and 05:00Z messages belong to the 19th.
     const merida = await repo.verdictDayStats("2026-11-01T00:00:00.000Z", -360);
     expect(Object.fromEntries(merida.map((r) => [key(r), Number(r.total)]))).toEqual({

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { registerForPush, routeForNotification, type PushDeps } from "./Push";
+import {
+  createRegistrar,
+  foregroundBehaviour,
+  registerForPush,
+  routeForNotification,
+  type PushDeps,
+  type PushOutcome,
+} from "./Push";
 
 function deps(over: Partial<PushDeps> = {}) {
   const claimed: string[][] = [];
@@ -51,11 +58,78 @@ describe("push registration", () => {
   });
 });
 
+describe("registration retries", () => {
+  function counting(...outcomes: PushOutcome[]) {
+    let calls = 0;
+    return {
+      attempt: async () => outcomes[Math.min(calls++, outcomes.length - 1)]!,
+      calls: () => calls,
+    };
+  }
+  it("tries again after a failure and stops once registered", async () => {
+    const registrar = createRegistrar();
+    const c = counting("failed", "registered");
+    for (let i = 0; i < 4; i++) await registrar.run(c.attempt);
+    expect(c.calls()).toBe(2);
+  });
+  it("does not ask again after a refusal", async () => {
+    const registrar = createRegistrar();
+    const c = counting("denied");
+    await registrar.run(c.attempt);
+    await registrar.run(c.attempt);
+    expect(c.calls()).toBe(1);
+  });
+  it("tries again when the attempt itself throws", async () => {
+    const registrar = createRegistrar();
+    await registrar.run(async () => {
+      throw new Error("sin red");
+    });
+    const c = counting("registered");
+    await registrar.run(c.attempt);
+    expect(c.calls()).toBe(1);
+  });
+  it("never runs two attempts at once", async () => {
+    const registrar = createRegistrar();
+    let finish: (o: PushOutcome) => void = () => {};
+    const first = registrar.run(() => new Promise<PushOutcome>((r) => (finish = r)));
+    const c = counting("registered");
+    await registrar.run(c.attempt);
+    expect(c.calls()).toBe(0);
+    finish("failed");
+    await first;
+    await registrar.run(c.attempt);
+    expect(c.calls()).toBe(1);
+  });
+  it("starts over for another session, ignoring what the old one finishes", async () => {
+    const registrar = createRegistrar();
+    let finish: (o: PushOutcome) => void = () => {};
+    const old = registrar.run(() => new Promise<PushOutcome>((r) => (finish = r)));
+    registrar.reset();
+    finish("registered");
+    await old;
+    const c = counting("registered");
+    await registrar.run(c.attempt);
+    expect(c.calls()).toBe(1);
+  });
+});
+
+describe("notifications with the app open", () => {
+  it("shows them all; only node alerts make a sound", () => {
+    for (const kind of ["verdict", "node_silent", "reminder"]) {
+      const shown = foregroundBehaviour({ kind });
+      expect(shown.shouldShowBanner && shown.shouldShowList).toBe(true);
+      expect(shown.shouldPlaySound).toBe(kind !== "reminder");
+    }
+  });
+});
+
 describe("notification routing", () => {
   it("opens the alerts for node verdicts and the hive for a silent node", () => {
     expect(routeForNotification({ kind: "verdict", hive_id: "h1" })).toBe("/alerts");
     expect(routeForNotification({ kind: "node_silent", hive_id: "h1" })).toBe("/hive/h1");
     expect(routeForNotification({ kind: "node_silent" })).toBe("/alerts");
     expect(routeForNotification(undefined)).toBe("/alerts");
+    // The reminder the phone schedules itself opens the hives.
+    expect(routeForNotification({ kind: "reminder" })).toBe("/hive");
   });
 });

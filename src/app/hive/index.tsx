@@ -1,30 +1,36 @@
 import { useState } from "react";
+import { useWindowDimensions, View } from "react-native";
 import { AppScreen, Empty } from "../../components/AppScreen";
 import {
   Button,
   Card,
   Field,
-  IconButton,
   Label,
+  Row,
   Segmented,
 } from "../../components/ui";
-import { ApiaryMap } from "../../components/ApiaryMap";
-import { HiveRow } from "../../components/HiveRow";
+import { HiveTile } from "../../components/HiveTile";
+import { compareCodes, hiveSummaryText } from "../../services/HiveStatus";
+import { useHiveReview } from "../../state/useHiveReview";
 import { SeasonBrief } from "../../components/SeasonBrief";
+import { OverflowMenu } from "../../components/ui/OverflowMenu";
 import { NewApiaryForm } from "../../components/NewApiaryForm";
 import { addHive } from "../../services/Hives";
 import { useApp } from "../../state/AppProvider";
 import { useTask } from "../../state/useTask";
 import { useDoneSound } from "../../state/useDoneSound";
 
-// "Colmenas": every hive one tap away, as a list or with the apiary's map.
+// "Colmenas": every hive one tap away, as a grid of tiles.
 export default function Hives() {
   const app = useApp(),
     task = useTask(),
     done = useDoneSound();
   const { data } = app;
-  const [view, setView] = useState<"list" | "map">("list"),
-    [query, setQuery] = useState(""),
+  const reviewOf = useHiveReview();
+  const { width, fontScale } = useWindowDimensions();
+  // One tile per row when two would cut the words.
+  const columns = fontScale > 1.3 || width < 340 ? 1 : 2;
+  const [query, setQuery] = useState(""),
     [code, setCode] = useState(""),
     [adding, setAdding] = useState(false),
     [newApiary, setNewApiary] = useState(false),
@@ -34,8 +40,12 @@ export default function Hives() {
   const ofApiary = data.hives.filter(
     (h) => !apiary || h.apiary_id === apiary.id,
   );
-  const hives = ofApiary.filter((h) =>
-    h.code.toLowerCase().includes(query.toLowerCase()),
+  const hives = ofApiary
+    .filter((h) => h.code.toLowerCase().includes(query.toLowerCase()))
+    .sort((a, b) => compareCodes(a.code, b.code));
+  const tiles = hives.map((hive) => ({ hive, review: reviewOf(hive) }));
+  const rows = Array.from({ length: Math.ceil(tiles.length / columns) }, (_, i) =>
+    tiles.slice(i * columns, (i + 1) * columns),
   );
   const createHive = () =>
     task.run(async () => {
@@ -50,15 +60,19 @@ export default function Hives() {
   return (
     <AppScreen
       title="Colmenas"
-      pullEnabled={view !== "map"}
       action={
         data.apiaries.length ? (
-          <IconButton
+          <OverflowMenu
             testID="fold-new-apiary"
-            icon="more-vert"
-            label="Nuevo apiario"
-            expanded={newApiary}
-            onPress={() => setNewApiary(!newApiary)}
+            label="Opciones de Colmenas"
+            items={[
+              {
+                label: newApiary ? "Cancelar nuevo apiario" : "Nuevo apiario",
+                icon: newApiary ? "close" : "add",
+                testID: "menu-new-apiary",
+                onPress: () => setNewApiary(!newApiary),
+              },
+            ]}
           />
         ) : undefined
       }
@@ -87,30 +101,19 @@ export default function Hives() {
           onChangeText={setQuery}
         />
       ) : null}
-      {apiary ? (
-        <Segmented
-          value={view}
-          onChange={setView}
-          options={[
-            { value: "list", label: "Lista" },
-            { value: "map", label: "Mapa" },
-          ]}
-        />
+      {tiles.length ? (
+        <Label muted size={13}>
+          {hiveSummaryText(tiles.map((t) => t.review.state))}
+        </Label>
       ) : null}
-      {view === "map" && apiary ? (
-        <Card>
-          {data.settings.offline === "1" ? (
-            <Label muted>El mapa necesita conexión.</Label>
-          ) : (
-            <ApiaryMap apiary={apiary} demo={app.workspace?.demo} />
-          )}
-          <Label muted size={12}>
-            {apiary.latitude ?? "—"}, {apiary.longitude ?? "—"}
-          </Label>
-        </Card>
-      ) : null}
-      {hives.map((hive) => (
-        <HiveRow key={hive.id} hive={hive} />
+      {rows.map((row) => (
+        <Row key={row[0]!.hive.id} style={{ alignItems: "stretch", gap: 12 }}>
+          {row.map(({ hive, review }) => (
+            <HiveTile key={hive.id} hive={hive} review={review} />
+          ))}
+          {/* Keeps a lone last tile at half the width. */}
+          {row.length < columns ? <View style={{ flex: 1 }} /> : null}
+        </Row>
       ))}
       {apiary && !hives.length ? (
         <Empty>

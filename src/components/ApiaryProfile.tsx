@@ -7,12 +7,9 @@ import { contextLabel, monthContexts } from "../services/Climate";
 import { useTask } from "../state/useTask";
 import { useDoneSound } from "../state/useDoneSound";
 import { saveApiaryProfile } from "../services/Apiaries";
-import {
-  PLACE_DEBOUNCE_MS,
-  MIN_PLACE_QUERY,
-  searchPlaces,
-  type Place,
-} from "../services/Weather";
+import { harvestStatus, parseHarvest } from "../services/Harvest";
+import { HarvestMonths } from "./HarvestMonths";
+import { LinkRow } from "./LinkRow";
 import {
   calendarDisclaimer,
   calendarFor,
@@ -41,7 +38,7 @@ function Form({
 }: {
   apiary: Apiary;
   task: Task;
-  /** "Avanzado": coordinates and the season calendar. */
+  /** "Avanzado": the season calendar. */
   open: boolean;
   onToggle: () => void;
   editing: boolean;
@@ -51,38 +48,21 @@ function Form({
     done = useDoneSound();
   const resolved = calendarFor(apiary);
   const [name, setName] = useState(apiary.name),
-    [lat, setLat] = useState(apiary.latitude === null ? "" : String(apiary.latitude)),
-    [lon, setLon] = useState(apiary.longitude === null ? "" : String(apiary.longitude)),
     [frequency, setFrequency] = useState<CheckinFrequency>(apiary.checkin_frequency),
     [weather, setWeather] = useState(apiary.weather_enabled === 1),
     [preset, setPreset] = useState<RegionPreset | null>(apiary.region_preset),
     [calendar, setCalendar] = useState<Calendar | null>(resolved.calendar),
-    [query, setQuery] = useState(""),
-    [places, setPlaces] = useState<Place[]>([]);
-  const offline = app.data.settings.offline === "1";
+    [harvest, setHarvest] = useState(() => parseHarvest(apiary.seasons_json));
+  // Saved on the location screen, which also turns the weather on.
+  useEffect(() => setWeather(apiary.weather_enabled === 1), [apiary.weather_enabled]);
+  const { latitude, longitude } = apiary;
+  const place =
+    latitude !== null && longitude !== null ? `${latitude}, ${longitude}` : null;
   const climate = useClimate(apiary);
   const contexts = climate?.reading
     ? monthContexts(climate.reading.months)
     : null;
-  const canSearch = !offline;
-  useEffect(() => {
-    setPlaces([]);
-    if (!canSearch || query.trim().length < MIN_PLACE_QUERY) return;
-    let cancelled = false;
-    const timer = setTimeout(() => {
-      void searchPlaces(query).then((found) => {
-        if (!cancelled) setPlaces(found);
-      });
-    }, PLACE_DEBOUNCE_MS);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query, canSearch]);
-  const suggestion = suggestPreset(
-    Number(lat.replace(",", ".")) || null,
-    Number(lon.replace(",", ".")) || null,
-  );
+  const suggestion = suggestPreset(latitude, longitude);
   const choosePreset = (next: RegionPreset) => {
     setPreset(next);
     const region = regionById(next);
@@ -114,55 +94,28 @@ function Form({
       if (!app.workspace) return;
       await saveApiaryProfile(app.workspace.repo, apiary.id, {
         name,
-        lat,
-        lon,
+        lat: latitude === null ? "" : String(latitude),
+        lon: longitude === null ? "" : String(longitude),
         checkin_frequency: frequency,
         weather_enabled: weather,
         region_preset: preset,
         calendar,
+        harvest,
       });
       await app.refresh();
       done();
     }, "Apiario guardado en este dispositivo");
-  const moved =
-    lat !== (apiary.latitude === null ? "" : String(apiary.latitude)) ||
-    lon !== (apiary.longitude === null ? "" : String(apiary.longitude));
   return (
     <>
       <Field label="Nombre del apiario" value={name} onChangeText={setName} maxLength={80} />
-      <View style={{ gap: 8 }}>
-        <Field
-          label={
-            moved
-              ? "Lugar · cambiado, falta guardar"
-              : lat && lon
-                ? "Lugar · ubicación guardada"
-                : "Lugar (opcional)"
-          }
-          value={query}
-          onChangeText={setQuery}
-          placeholder={lat && lon ? "Buscar otro lugar" : "Mérida, Yucatán"}
-          editable={canSearch}
-        />
-        <Label muted size={12}>
-          {canSearch
-            ? "Solo se envía el texto que escribes."
-            : "La búsqueda necesita conexión: apaga «Sin conexión»."}
-        </Label>
-        {places.map((place) => (
-          <Button
-            key={`${place.latitude},${place.longitude}`}
-            label={`${place.name} · ${place.region}`}
-            variant="secondary"
-            onPress={() => {
-              setLat(place.latitude.toFixed(3));
-              setLon(place.longitude.toFixed(3));
-              setQuery("");
-              setPlaces([]);
-            }}
-          />
-        ))}
-      </View>
+      <LinkRow
+        testID="apiary-location"
+        icon="place"
+        title="Ubicación del apiario"
+        caption={place ?? "Sin ubicación: toca para elegirla"}
+        label={`Ubicación del apiario, ${place ?? "sin elegir"}`}
+        href={{ pathname: "/settings/location", params: { id: apiary.id } }}
+      />
       <Card style={{ padding: 16 }}>
         <Toggle
           label="Mostrar el clima"
@@ -171,6 +124,15 @@ function Form({
           onChange={(value) => setWeather(value)}
         />
       </Card>
+      <View style={{ gap: 8 }}>
+        <Label bold accessibilityRole="header">
+          Temporada de cosecha
+        </Label>
+        <Label muted size={12}>
+          {harvestStatus(harvest)?.text ?? "Toca los meses en que cosechas y pulsa Guardar."}
+        </Label>
+        <HarvestMonths value={harvest} onChange={setHarvest} />
+      </View>
       <View style={{ gap: 8 }}>
         <Label bold>Recordatorio de registro</Label>
         <Segmented
@@ -187,7 +149,7 @@ function Form({
         testID="apiary-advanced"
         accessibilityRole="button"
         accessibilityState={{ expanded: open }}
-        accessibilityLabel="Avanzado: coordenadas y temporadas"
+        accessibilityLabel="Avanzado: temporadas"
         onPress={onToggle}
         style={{ minHeight: 64 }}
       >
@@ -198,7 +160,7 @@ function Form({
                 Avanzado
               </Label>
               <Label muted size={12}>
-                Coordenadas y temporadas
+                Calendario de temporadas
               </Label>
             </View>
             <Icon name={open ? "expand-less" : "expand-more"} />
@@ -207,20 +169,6 @@ function Form({
       </Pressable>
       {open ? (
         <Card style={{ padding: 16 }}>
-          <Field
-            label="Latitud"
-            value={lat}
-            onChangeText={setLat}
-            keyboardType="numbers-and-punctuation"
-            placeholder="20.970"
-          />
-          <Field
-            label="Longitud"
-            value={lon}
-            onChangeText={setLon}
-            keyboardType="numbers-and-punctuation"
-            placeholder="-89.620"
-          />
           <Label bold>Calendario de temporadas</Label>
           <Segmented
             value={(preset ?? "custom") as RegionPreset}
@@ -295,7 +243,7 @@ function Form({
   );
 }
 
-/** Apiary name, location, season calendar, reminders and weather, editable at any time. */
+/** Apiary name, season calendar, reminders and weather, editable at any time; the place has its own screen. */
 export function ApiaryProfile({
   apiary,
   advanced = false,
@@ -309,13 +257,12 @@ export function ApiaryProfile({
   const task = useTask();
   const [open, setOpen] = useState(advanced);
   const [editing, setEditing] = useState(false);
-  // Keyed by apiary only: saving something else on the same screen (for example the
-  // analysis interval) must not wipe what the user is typing here.
-  // The place and the weather switch are part of the key because the dashboard can change them too.
+  // Keyed by apiary only: saving something else, the place included, must not
+  // wipe what is being typed here.
   return (
     <View style={{ gap: 24 }}>
       <Form
-        key={`${apiary.id}:${apiary.latitude}:${apiary.longitude}:${apiary.weather_enabled}`}
+        key={apiary.id}
         apiary={apiary}
         task={task}
         open={open}

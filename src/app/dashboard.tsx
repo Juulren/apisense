@@ -2,9 +2,10 @@ import { Pressable } from "react-native";
 import { router } from "expo-router";
 import { AppScreen, Empty } from "../components/AppScreen";
 import { Button, Card, Icon, Label, Row } from "../components/ui";
-import { useTheme } from "../components/ui/theme";
+import { tokens, useTheme } from "../components/ui/theme";
 import { WeatherCard } from "../components/WeatherCard";
 import { greetingFor } from "../services/Greeting";
+import { hiveStatusSettings, withMarkedAlerts } from "../services/HiveMarks";
 import {
   hivesNeedingAttention,
   nodeHiveStatus,
@@ -19,9 +20,15 @@ import { useNodeState } from "../state/useNodeState";
 import { useApp } from "../state/AppProvider";
 export default function Dashboard() {
   const { data } = useApp();
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   const nodes = useNodeState();
-  const attention = hivesNeedingAttention(data.hives, data.verdicts, nodes.stateOf);
+  const status = hiveStatusSettings(data.settings);
+  // With the automatic state off, a hive marked "Alerta" by hand is listed too.
+  const attention = withMarkedAlerts(
+    hivesNeedingAttention(data.hives, data.verdicts, nodes.stateOf),
+    data.hives,
+    status,
+  );
   const episodes = alertEpisodes(data.verdicts);
   // The phone has not synced lately: it cannot say whether these nodes report.
   const unknown = data.hives.filter(
@@ -39,8 +46,9 @@ export default function Dashboard() {
         {greetingFor(new Date())}, {data.settings.name || "apicultor"}
       </Label>
       <WeatherCard apiary={data.apiaries[0]} />
-      {attention.map(({ hive, status }) => {
+      {attention.map(({ hive, status, marked }) => {
         const pending = hivePending(episodes, hive.id);
+        const red = Boolean(pending || marked);
         const detail = pending
           ? `desde ${timeText(pending.since)}`
           : status.detail;
@@ -54,9 +62,19 @@ export default function Dashboard() {
               router.push({ pathname: "/hive/[id]", params: { id: hive.id } })
             }
           >
-            <Card tone="amber" style={{ padding: 16, gap: 4 }}>
+            {/* An alert is red here as on its tile; a quiet node stays amber. */}
+            <Card
+              tone={red ? undefined : "amber"}
+              style={[
+                { padding: 16, gap: 4 },
+                red ? { borderWidth: 2, borderColor: dark ? colors.dangerText : tokens.danger } : null,
+              ]}
+            >
               <Row>
-                <Icon name="warning-amber" color={colors.amberText} />
+                <Icon
+                  name={red ? "warning" : "warning-amber"}
+                  color={red ? colors.dangerText : colors.amberText}
+                />
                 <Label bold size={20} style={{ flex: 1 }}>
                   {hive.code}
                 </Label>
@@ -90,7 +108,7 @@ export default function Dashboard() {
           {!attention.length && !unknown ? (
             <Card style={{ padding: 16, gap: 4 }}>
               <Label bold size={18}>
-                Nada por revisar
+                Sin avisos del nodo
               </Label>
               {/* Not "all fine": only these have a recent usual sound. */}
               <Label muted size={13}>

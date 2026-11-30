@@ -32,6 +32,9 @@ import type {
   EdgeVerdict,
 } from "../db/types";
 import { verdictSince } from "../services/EdgeVerdicts";
+import { STATUS_KEYS } from "../services/HiveMarks";
+import { REMINDER_KEYS } from "../services/Reminders";
+import { atMost, once, released, releaseLater, safeErrorText } from "./handoff";
 import {
   supabase,
   sessionSettled,
@@ -55,8 +58,6 @@ import { AcousticClassifier } from "../services/ai/Classifier";
 import { HiveSummaryEngine } from "../services/ai/HiveSummaryEngine";
 import { AudioIngestionService } from "../services/iot/AudioIngestionService";
 import { clips } from "../services/iot/ClipStore";
-import { MqttTransport } from "../services/iot/MqttTransport";
-import { BleTransport } from "../services/iot/BleTransport";
 import { DEMO_USER, applyDemoWeatherDefault, seedDemo } from "./demo";
 import { onlyLiveHives } from "./selectors";
 import { useTheme, type ThemePreference } from "../components/ui/theme";
@@ -97,8 +98,6 @@ type Workspace = {
   summaries: HiveSummaryEngine;
   sync: SyncEngine | null;
   gate: NetworkGate;
-  mqtt: MqttTransport;
-  ble: BleTransport;
   dispose: () => Promise<void>;
 };
 type State = {
@@ -231,6 +230,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       "sounds",
       "alerts",
       "dismissed_alert",
+      ...REMINDER_KEYS,
+      ...STATUS_KEYS,
     ]) {
       const value = await w.repo.setting(key);
       if (value !== undefined) settings[key] = value;
@@ -262,7 +263,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // already shows the sync state, and what is on the phone is read anyway.
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
-      w.sync?.sync().catch(() => {}),
+      w.sync?.syncNow().catch(() => {}),
       new Promise((done) => {
         timer = setTimeout(done, w.sync ? 15_000 : 0);
       }),
@@ -291,7 +292,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
         current.current = null;
         setWorkspace(null);
         setData(empty);
+        // Read before waiting: work noted later includes this very opening.
+        const prior = released();
         await old?.dispose();
+        // A screen Android recreated may still be closing this same database.
+        await atMost(prior, 8_000);
+        if (sequence !== epoch.current) return;
         let repo: Repository | undefined;
         try {
           repo = await openRepository(userId);
@@ -329,8 +335,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   gate,
                 )
               : null;
-          const mqtt = new MqttTransport(),
-            ble = new BleTransport();
           let scheduled: ReturnType<typeof setTimeout> | undefined;
           const repoSubscription = repo.subscribe(() => {
             clearTimeout(scheduled);
@@ -349,17 +353,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
             summaries,
             sync,
             gate,
-            mqtt,
-            ble,
-            dispose: async () => {
+            dispose: once(async () => {
               clearTimeout(scheduled);
               repoSubscription();
               syncSubscription?.();
-              mqtt.stop();
-              await ble.stop();
-              await sync?.stop();
+              // A sync waiting on the network must not keep the database open.
+              if (sync) await atMost(sync.stop(), 3_000);
               await repo!.close();
-            },
+            }),
           };
           if (sequence !== epoch.current) {
             await w.dispose();
@@ -391,6 +392,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
               })
               .catch(() => {});
         } catch (e) {
+          // For logcat: the screen only shows a general message. Never the key.
+          console.warn("No se abrieron los datos:", safeErrorText(e));
           if (sequence === epoch.current) {
             desired.current = null;
             setError(e instanceof Error ? e.message : String(e));
@@ -480,7 +483,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         mounted = false;
         subscription.unsubscribe();
         ++epoch.current;
-        void current.current?.dispose();
+        // An opening still under way closes itself when it sees the new epoch.
+        releaseLater(activation.current ?? undefined, current.current?.dispose());
         current.current = null;
       };
     }
@@ -488,7 +492,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       mounted = false;
       ++epoch.current;
-      void current.current?.dispose();
+      releaseLater(activation.current ?? undefined, current.current?.dispose());
       current.current = null;
     };
   }, [activate]);

@@ -12,6 +12,7 @@ import {
   silentText,
   timelineSummary,
   verdictDays,
+  messageDays,
   type DayStat,
 } from "./NodeStatus";
 
@@ -135,6 +136,21 @@ describe("verdict timeline", () => {
     expect(merida[0]).toMatchObject({ key: "2026-11-19" });
     expect(merida[0]!.verdicts.map((v) => v.id)).toEqual([a.id]);
   });
+  it("keeps the five latest days with messages on view, newest first, and folds the earlier ones", () => {
+    const seven = [20, 19, 17, 15, 12, 10, 8].map((day) => ({
+      hive_id: "h1",
+      day: `2026-11-${String(day).padStart(2, "0")}`,
+      total: 1,
+      different: 0,
+      last: `2026-11-${String(day).padStart(2, "0")}T15:32:33.000Z`,
+    }));
+    const { recent, earlier } = messageDays(verdictDays(seven, [], "h1", NOW, 14, 0));
+    expect(recent.map((d) => d.key.slice(-2))).toEqual(["20", "19", "17", "15", "12"]);
+    expect(earlier.map((d) => d.key.slice(-2))).toEqual(["10", "08"]);
+    expect(recent[0]!.lastAt).toBe("2026-11-20T15:32:33.000Z");
+    expect(messageDays(verdictDays(stats, [], "h1", NOW, 14, 0)).earlier).toEqual([]);
+    expect(messageDays(verdictDays([], [], "h1", NOW, 14, 0))).toEqual({ recent: [], earlier: [] });
+  });
   it("summarises the strip and formats day labels", () => {
     const days = verdictDays(stats, [], "h1", NOW, 3, 0);
     expect(timelineSummary(days)).toBe("1 día con sonido diferente · 0 sin datos");
@@ -157,11 +173,11 @@ describe("what a hive's tile says because of its node", () => {
   it("puts an unreviewed alert first, even with a newer usual message or a silent node", () => {
     const old = verdict({ class_code: 1, recorded_at: ago(9 * H) });
     for (const node of [ok, silent]) {
-      expect(status([verdict(), old], node)).toMatchObject({ label: "Por revisar", tone: "amber", stable: false });
+      expect(status([verdict(), old], node)).toMatchObject({ label: "Alerta", tone: "amber", stable: false });
     }
   });
   it("does not call a reviewed alert stable, nor paint it green", () => {
-    expect(status([verdict({ class_code: 1, review: "seen" })], ok)).toMatchObject({ label: "Revisada", tone: "neutral", stable: false });
+    expect(status([verdict({ class_code: 1, review: "seen" })], ok)).toMatchObject({ label: "Alerta atendida", tone: "neutral", stable: false });
   });
   it("has room for a new category that asks for nothing: no alert, its own name, not stable", () => {
     // What adding an entry to the table does, without shipping any category yet.
@@ -217,7 +233,7 @@ describe("the home screen's attention list", () => {
       NOW,
     );
     expect(rows.map((r) => [r.hive.id, r.status.label])).toEqual([
-      ["alert", "Por revisar"],
+      ["alert", "Alerta"],
       ["silent", "Sin reportar"],
     ]);
   });

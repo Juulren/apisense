@@ -1,5 +1,5 @@
 import { Card, Icon, Label, Row } from "./ui";
-import { useTheme } from "./ui/theme";
+import { tokens, useTheme } from "./ui/theme";
 import { NotDiagnosis } from "./NotDiagnosis";
 import { useApp } from "../state/AppProvider";
 import {
@@ -31,7 +31,7 @@ const percent = (v: EdgeVerdict) =>
  */
 export function NodeCard({ hiveId, state }: { hiveId: string; state: NodeState }) {
   const app = useApp();
-  const { colors } = useTheme();
+  const { colors, dark } = useTheme();
   const mic = app.data.microphones.find((m) => m.hive_id === hiveId);
   const verdict = latestVerdict(app.data.verdicts, hiveId);
   if (!verdict && !mic?.dev_eui) return null;
@@ -63,9 +63,20 @@ export function NodeCard({ hiveId, state }: { hiveId: string; state: NodeState }
               .filter(Boolean)
               .join(" · ");
   return (
-    <Card tone={amber ? "amber" : undefined} style={{ gap: 8 }}>
+    // An unreviewed alert is red, as on the hive's tile.
+    <Card
+      tone={amber && !pending ? "amber" : undefined}
+      style={[
+        { gap: 8 },
+        pending ? { borderWidth: 2, borderColor: dark ? colors.dangerText : tokens.danger } : null,
+      ]}
+    >
       <Row style={{ justifyContent: "flex-start" }}>
-        {amber ? <Icon name="warning-amber" color={colors.amberText} /> : null}
+        {pending ? (
+          <Icon name="warning" color={colors.dangerText} />
+        ) : amber ? (
+          <Icon name="warning-amber" color={colors.amberText} />
+        ) : null}
         <Label bold size={22} style={{ flex: 1 }}>
           {status?.label ?? "Sin datos"}
         </Label>

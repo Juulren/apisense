@@ -1,12 +1,4 @@
-import type { AiSummary, AudioSample } from "../db/types";
-export const latestSummary = (summaries: AiSummary[], hiveId: string) =>
-  summaries
-    .filter((s) => s.hive_id === hiveId)
-    .sort((a, b) => b.period_end.localeCompare(a.period_end))[0];
-export const latestSample = (samples: AudioSample[], hiveId: string) =>
-  samples
-    .filter((s) => s.hive_id === hiveId)
-    .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at))[0];
+import type { AudioSample } from "../db/types";
 export const hiveReadings = (samples: AudioSample[], hiveId: string) =>
   samples
     .filter((s) => s.hive_id === hiveId && !s.deleted_at)
@@ -29,15 +21,6 @@ export const dateLabel = (iso: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-export const statusLabel = (status: string | undefined) =>
-  status === "optimal"
-    ? "Tranquila"
-    : status === "warning"
-      ? "Atención sugerida"
-      : status === "critical"
-        ? "Revisar en campo"
-        : "Sin lecturas";
-
 export function parseTags(json: string): string[] {
   try {
     const value: unknown = JSON.parse(json);

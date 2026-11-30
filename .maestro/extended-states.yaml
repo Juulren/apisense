@@ -1,15 +1,10 @@
 appId: com.apisense.app
-name: Mapa errores y colmena sin lecturas
+name: Errores y colmena sin lecturas
 ---
 - openLink: apisense:///hives
 - extendedWaitUntil:
     visible: "Buscar colmena"
     timeout: 30000
-- tapOn: { text: "^Mapa$" }
-- scrollUntilVisible:
-    centerElement: true
-    element: { id: "demo-map" }
-- takeScreenshot: .artifacts/design/states/01-local-map
 - scrollUntilVisible:
     direction: UP
     element: { text: "Nombre o código" }

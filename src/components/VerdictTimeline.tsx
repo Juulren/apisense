@@ -1,16 +1,19 @@
-import { useState } from "react";
 import { View } from "react-native";
-import { Button, Card, Label, Row } from "./ui";
+import { Card, Label, Row } from "./ui";
+import { Fold } from "./ui/Fold";
 import { useTheme } from "./ui/theme";
 import { useApp } from "../state/AppProvider";
 import {
   isAlert,
   dayLabel,
+  messageDays,
   timelineSummary,
   verdictDays,
   verdictSummary,
   type DayStatus,
+  type VerdictDay,
 } from "../services/NodeStatus";
+import { clockText } from "../services/AlertEpisodes";
 
 const statusText: Record<DayStatus, string> = {
   none: "sin datos",
@@ -19,15 +22,35 @@ const statusText: Record<DayStatus, string> = {
   different: "sonido diferente",
 };
 
+/** One day: when its latest message arrived, what it held and its latest alerts, newest first. */
+function DayMessages({ day }: { day: VerdictDay }) {
+  return (
+    <View style={{ gap: 4 }}>
+      <Label bold size={13}>
+        {dayLabel(day.key)}
+        {day.lastAt ? ` ${clockText(day.lastAt)}` : ""} · {statusText[day.status]} ·{" "}
+        {day.count} {day.count === 1 ? "mensaje" : "mensajes"}
+      </Label>
+      {day.verdicts
+        .filter((v) => isAlert(v))
+        .slice(0, 5)
+        .map((v) => (
+          <Label key={v.id} muted size={13}>
+            {verdictSummary(v)}
+          </Label>
+        ))}
+    </View>
+  );
+}
+
 /**
  * The last 14 days of what the node reported for one hive. Each cell is the
  * worst message of that day; the text below repeats it, so colour is never the
- * only signal.
+ * only signal. The latest days are listed; the earlier ones stay folded.
  */
 export function VerdictTimeline({ hiveId }: { hiveId: string }) {
   const { data } = useApp();
   const { colors } = useTheme();
-  const [open, setOpen] = useState(false);
   const days = verdictDays(data.verdictStats, data.verdicts, hiveId);
   const total = days.reduce((sum, d) => sum + d.count, 0);
   if (total === 0) return null;
@@ -37,11 +60,10 @@ export function VerdictTimeline({ hiveId }: { hiveId: string }) {
     usual: "#10B981",
     different: "#D97706",
   };
-  const withData = days.filter((d) => d.count > 0).reverse();
-  const shown = (d: (typeof days)[number]) =>
-    d.verdicts.filter((v) => isAlert(v)).slice(0, 5);
+  const { recent, earlier } = messageDays(days);
   return (
-    <Card style={{ gap: 10 }}>
+    <>
+      <Card style={{ gap: 10 }}>
         <Label bold>Últimos 14 días</Label>
         <View
           accessible
@@ -77,31 +99,22 @@ export function VerdictTimeline({ hiveId }: { hiveId: string }) {
             hoy
           </Label>
         </Row>
-      <Label muted size={13}>
-        {timelineSummary(days)}
-      </Label>
-      <Button
-        testID="fold-node-messages"
-        label={open ? "Ocultar mensajes" : "Ver mensajes"}
-        variant="ghost"
-        compact
-        onPress={() => setOpen(!open)}
-      />
-      {open
-        ? withData.map((d) => (
-            <View key={d.key} style={{ gap: 4 }}>
-              <Label bold size={13}>
-                {dayLabel(d.key)} · {statusText[d.status]} · {d.count}{" "}
-                {d.count === 1 ? "mensaje" : "mensajes"}
-              </Label>
-              {shown(d).map((v) => (
-                <Label key={v.id} muted size={13}>
-                  {verdictSummary(v)}
-                </Label>
-              ))}
-            </View>
-          ))
-        : null}
-    </Card>
+        <Label muted size={13}>
+          {timelineSummary(days)}
+        </Label>
+        {recent.map((d) => (
+          <DayMessages key={d.key} day={d} />
+        ))}
+      </Card>
+      {earlier.length ? (
+        <Fold title="Días anteriores" testID="fold-node-messages">
+          <Card style={{ gap: 10 }}>
+            {earlier.map((d) => (
+              <DayMessages key={d.key} day={d} />
+            ))}
+          </Card>
+        </Fold>
+      ) : null}
+    </>
   );
 }

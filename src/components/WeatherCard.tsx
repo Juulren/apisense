@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { View } from "react-native";
+import { router } from "expo-router";
 import { Button, Card, Icon, Label, Row } from "./ui";
-import { PlacePicker } from "./PlacePicker";
 import { useTask } from "../state/useTask";
 import { setApiaryLocation } from "../services/Apiaries";
 import { useApp } from "../state/AppProvider";
@@ -10,14 +9,13 @@ import { ageLabel } from "../services/Weather";
 import type { Apiary } from "../db/types";
 
 /**
- * Current weather for the apiary, with a way to pick (or change) the place it
- * is for. With no place chosen it shows the picker straight away.
+ * Current weather for the apiary. The place is chosen and changed in Ajustes;
+ * with none yet, a button leads there.
  */
 export function WeatherCard({ apiary }: { apiary: Apiary | undefined }) {
   const state = useWeather(apiary);
   const app = useApp();
   const task = useTask();
-  const [choosing, setChoosing] = useState(false);
   if (!apiary || !state) return null;
   if (state.disabled === "off" || state.disabled === "no-location") {
     const hasPlace = apiary.latitude !== null && apiary.longitude !== null;
@@ -48,14 +46,15 @@ export function WeatherCard({ apiary }: { apiary: Apiary | undefined }) {
             />
           ) : (
             <Button
-              label={choosing ? "Cerrar" : "Elegir lugar"}
+              label="Elegir lugar"
               variant="secondary"
               compact
-              onPress={() => setChoosing(!choosing)}
+              onPress={() =>
+                router.push({ pathname: "/settings/location", params: { id: apiary.id } })
+              }
             />
           )}
         </Row>
-        {choosing && !hasPlace ? <PlacePicker apiaryId={apiary.id} onDone={() => setChoosing(false)} /> : null}
         {task.message ? <Label>{task.message}</Label> : null}
       </Card>
     );
@@ -67,12 +66,6 @@ export function WeatherCard({ apiary }: { apiary: Apiary | undefined }) {
         <View style={{ flex: 1 }}>
           <Label bold>Clima del apiario</Label>
         </View>
-        <Button
-          label={choosing ? "Cerrar" : "Cambiar lugar"}
-          variant="ghost"
-          compact
-          onPress={() => setChoosing(!choosing)}
-        />
         <Icon name="cloud-queue" />
       </Row>
       {reading ? (
@@ -95,9 +88,6 @@ export function WeatherCard({ apiary }: { apiary: Apiary | undefined }) {
       ) : (
         <Label muted>Sin datos recientes del clima.</Label>
       )}
-      {choosing ? (
-        <PlacePicker apiaryId={apiary.id} onDone={() => setChoosing(false)} />
-      ) : null}
     </Card>
   );
 }

@@ -70,9 +70,6 @@ export function silentText(state: Extract<NodeState, { kind: "silent" }>) {
     ? `Sin mensajes del nodo desde hace ${Math.round(state.hours / 24)} días`
     : `Sin mensajes del nodo desde hace ${state.hours} h`;
 }
-export const staleText =
-  "Este teléfono no ha sincronizado en las últimas horas: no se puede saber si el nodo reporta.";
-
 export interface NodeHiveStatus {
   /** Same words as the hive's node card. */
   label: string;
@@ -94,7 +91,7 @@ export function nodeHiveStatus(
 ): NodeHiveStatus | null {
   const neutral = (label: string, detail: string): NodeHiveStatus => ({ label, tone: "neutral", detail, stable: false });
   if (pendingAlerts(verdicts).some((v) => v.hive_id === hiveId))
-    return { label: "Por revisar", tone: "amber", detail: "El nodo reportó un sonido diferente", stable: false };
+    return { label: "Alerta", tone: "amber", detail: "El nodo reportó un sonido diferente", stable: false };
   if (node.kind === "silent")
     return { label: "Sin reportar", tone: "amber", detail: silentText(node), stable: false };
   if (node.kind === "stale")
@@ -106,7 +103,7 @@ export function nodeHiveStatus(
   if (node.kind === "none" && now.getTime() - Date.parse(last.recorded_at) > SILENT_AFTER_MS)
     return null;
   if (isLearning(last)) return neutral("Aún no juzga", "El nodo aprende o no tiene hora");
-  if (isAlert(last)) return neutral("Revisada", "Alerta del nodo ya revisada");
+  if (isAlert(last)) return neutral("Alerta atendida", "Alerta del nodo ya revisada");
   // A category that asks for nothing is still not the usual sound: say its own name, without calling it stable.
   if (last.class_code !== 0) return neutral(verdictLabel(last), "Según el último mensaje del nodo");
   return { label: "Sonido habitual", tone: "green", detail: "Según el último mensaje del nodo", stable: true };
@@ -168,6 +165,8 @@ export interface DayStat {
   different: number;
   /** Messages sent while the node was still learning (it did not judge). */
   learning?: number;
+  /** When the day's latest message was recorded. */
+  last?: string;
 }
 export type DayStatus = "none" | "learning" | "usual" | "different";
 export interface VerdictDay {
@@ -175,8 +174,18 @@ export interface VerdictDay {
   status: DayStatus;
   count: number;
   different: number;
+  /** When the day's latest message was recorded; null for a day without messages. */
+  lastAt: string | null;
   /** Messages the app has loaded for that day (all alerts and the latest message), newest first. */
   verdicts: EdgeVerdict[];
+}
+
+/** How many days with messages are on view before the earlier ones are folded away. */
+export const RECENT_DAYS = 5;
+/** The days that have messages, the latest first, split into those on view and the earlier ones. */
+export function messageDays(days: VerdictDay[]) {
+  const withData = days.filter((d) => d.count > 0).sort((a, b) => b.key.localeCompare(a.key));
+  return { recent: withData.slice(0, RECENT_DAYS), earlier: withData.slice(RECENT_DAYS) };
 }
 
 const dayKey = (iso: string, tzMinutes: number) =>
@@ -213,6 +222,7 @@ export function verdictDays(
       key,
       count,
       different,
+      lastAt: stat?.last ?? null,
       verdicts: own.filter((v) => dayKey(v.recorded_at, tzMinutes) === key),
       status: !count ? "none" : !judged ? "learning" : different ? "different" : "usual",
     });

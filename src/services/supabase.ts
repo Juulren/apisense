@@ -26,6 +26,8 @@ const secureUrl =
   (url.startsWith("https://") ||
     (__DEV__ && /^http:\/\/(localhost|127\.0\.0\.1)(:|\/)/.test(url)));
 const authKey = secureUrl ? sessionKey(url) : "";
+/** The project's address (public); the node's computer sends there. */
+export const serverUrl = secureUrl ? url : "";
 const session = guardedSession(storage, authKey);
 export const supabase =
   !DEMO_ONLY && secureUrl && key

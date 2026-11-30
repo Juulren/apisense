@@ -9,9 +9,6 @@ import { roundCoordinate } from "./Weather";
 export const CLIMATE_YEARS = 10;
 export const CLIMATE_TTL_MS = 365 * 86_400_000;
 export const CLIMATE_TIMEOUT_MS = 20_000;
-export const CLIMATE_SOURCE = "ERA5 vía Open-Meteo";
-export const CLIMATE_NOTE =
-  "El clima describe el lugar, no la floración: no indica cuándo empieza un flujo de néctar.";
 // Below these spreads the year is too uniform to call a month wetter/cooler.
 const MIN_RAIN_SPREAD_MM = 30;
 const MIN_TEMP_SPREAD_C = 4;

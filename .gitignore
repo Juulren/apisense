@@ -32,3 +32,11 @@ expo-env.d.ts
 tools/edge-ai/data/
 __pycache__/
 *.pyc
+# Test run output
+.vitest/
+# Firebase: never in the repository (the service account key is secret)
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccount*.json

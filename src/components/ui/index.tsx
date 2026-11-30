@@ -47,8 +47,11 @@ export function Label({
   accessibilityLiveRegion,
   tone,
   maxFontSizeMultiplier,
+  selectable,
 }: {
   children: ReactNode;
+  /** Text a person may want to copy. */
+  selectable?: boolean;
   maxFontSizeMultiplier?: number;
   muted?: boolean;
   size?: number;
@@ -64,6 +67,7 @@ export function Label({
   const { colors } = useTheme();
   return (
     <Text
+      selectable={selectable}
       accessibilityRole={accessibilityRole}
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       accessibilityLiveRegion={
@@ -131,7 +135,8 @@ export function Button({
   label: string;
   onPress: () => void | Promise<void>;
   icon?: IconName;
-  variant?: "primary" | "secondary" | "audio" | "sync" | "ghost";
+  /** "danger" is only for what cannot be undone. */
+  variant?: "primary" | "secondary" | "audio" | "sync" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
   compact?: boolean;
@@ -145,6 +150,7 @@ export function Button({
     audio: tokens.audio,
     sync: tokens.sync,
     ghost: "transparent",
+    danger: tokens.danger,
   }[variant];
   const foreground =
     variant === "primary"
@@ -156,9 +162,6 @@ export function Button({
           : "#FFFFFF";
   return (
     <Pressable
-      // NativeWind's interop drops functional inline styles. This component
-      // uses only native inline styles, so preserve Pressable's callback.
-      cssInterop={false}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -301,7 +304,7 @@ export function Badge({
     >
       <Text
         style={{
-          fontFamily: "Inter",
+          fontFamily: "Jakarta",
           fontSize: 11,
           color: tone === "neutral" ? colors.muted : colors[`${tone}Text`],
         }}
@@ -398,6 +401,7 @@ export function Toggle({
  * Choices as chips. With `scroll` they sit in ONE row you can drag sideways (for
  * long lists such as the hives); the chosen one is scrolled into view.
  */
+const SEGMENT_TEXT = { alignSelf: "stretch", textAlign: "center" } as const;
 export function Segmented<T extends string>({
   value,
   options,
@@ -456,11 +460,12 @@ export function Segmented<T extends string>({
         backgroundColor: option.value === value ? colors.amber : colors.card,
       }}
     >
-      <Label size={12} bold color={option.value === value ? colors.amberText : colors.muted}>
+      {/* The whole width of its button: a name that needs two lines was measured as one and cut. */}
+      <Label size={12} bold color={option.value === value ? colors.amberText : colors.muted} style={SEGMENT_TEXT}>
         {option.label}
       </Label>
       {option.description ? (
-        <Label size={12} color={option.value === value ? colors.amberText : colors.muted}>
+        <Label size={12} color={option.value === value ? colors.amberText : colors.muted} style={SEGMENT_TEXT}>
           {option.description}
         </Label>
       ) : null}
@@ -508,7 +513,7 @@ export function Metric({
       <Text
         style={{
           color: colors.text,
-          fontFamily: "InterBold",
+          fontFamily: "JakartaBold",
           fontSize: 27,
           fontVariant: ["tabular-nums"],
         }}

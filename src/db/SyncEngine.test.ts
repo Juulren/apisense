@@ -109,6 +109,78 @@ async function sample(f: Awaited<ReturnType<typeof setup>>) {
   });
 }
 
+describe("a quick refresh", () => {
+  it("asks for every table at once and saves them in order", async () => {
+    const f = await setup();
+    const release: (() => void)[] = [];
+    const asked: Table[] = [];
+    const saved: Table[] = [];
+    const apply = f.local.applyRemote.bind(f.local);
+    vi.spyOn(f.local, "applyRemote").mockImplementation(async (table, rows) => {
+      saved.push(table);
+      await apply(table, rows);
+    });
+    vi.mocked(f.remote.page).mockImplementation(((table: Table) => {
+      asked.push(table);
+      return new Promise((done) =>
+        release.push(() =>
+          done(table === "apiaries" ? [{ ...f.apiary, id: randomUUID(), synced_at: f.apiary.updated_at }] : []),
+        ),
+      );
+    }) as never);
+    f.connect();
+    const run = f.engine.sync();
+    await vi.waitFor(() => expect(asked).toEqual([...TABLES]));
+    // The last to be asked answers first; nothing is saved out of order.
+    release.reverse().forEach((done) => done());
+    await run;
+    expect(saved).toEqual(["apiaries"]);
+  });
+  it("fails as a whole when one table fails, and keeps the old checkpoint", async () => {
+    const f = await setup();
+    vi.mocked(f.remote.page).mockImplementation((async (table: Table) => {
+      if (table === "edge_verdicts") throw new Error("network");
+      return [];
+    }) as never);
+    f.connect();
+    await expect(f.engine.sync()).rejects.toThrow("network");
+    expect(await f.local.checkpoint()).toBeNull();
+  });
+  it("runs once more when asked while one is already under way", async () => {
+    const f = await setup();
+    f.connect();
+    await f.engine.sync();
+    vi.mocked(f.remote.clock).mockClear();
+    const running = f.engine.sync();
+    await Promise.all([f.engine.syncNow(), f.engine.syncNow(), running]);
+    expect(f.remote.clock).toHaveBeenCalledTimes(2);
+  });
+  it("does not redraw the app when a sync brings nothing new", async () => {
+    const f = await setup();
+    f.connect();
+    await f.engine.sync();
+    const [apiary] = await f.local.list("apiaries");
+    // The overlap of two minutes brings the same row again.
+    vi.mocked(f.remote.page).mockImplementation((async (table: Table) =>
+      table === "apiaries" ? [{ ...apiary! }] : []) as never);
+    await f.engine.sync();
+    let redraws = 0;
+    const states: string[] = [];
+    f.local.subscribe(() => redraws++);
+    f.engine.subscribe(() => states.push(f.engine.snapshot().status));
+    await f.engine.sync();
+    expect(redraws).toBe(0);
+    expect(states).toEqual(["idle"]);
+    // A real change still shows.
+    vi.mocked(f.remote.page).mockImplementation((async (table: Table) =>
+      table === "apiaries"
+        ? [{ ...apiary!, name: "Otro nombre", updated_at: "2026-10-21T00:00:00.000Z", synced_at: "2026-10-21T00:00:00.000Z" }]
+        : []) as never);
+    await f.engine.sync();
+    expect(redraws).toBe(1);
+  });
+});
+
 describe("SQLite transactions and synchronization", () => {
   it("rolls back invalid writes together with their queue entry", async () => {
     const f = await setup();

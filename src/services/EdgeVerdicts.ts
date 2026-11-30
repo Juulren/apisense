@@ -63,7 +63,6 @@ export function verdictSummary(v: EdgeVerdict, now = new Date()) {
 }
 export function nodeWarnings(v: EdgeVerdict) {
   const warnings: string[] = [];
-  if (v.flags & 1) warnings.push("tarjeta SD llena");
   if (v.flags & 2) warnings.push("falla del micrófono");
   if (v.flags & 4) warnings.push("batería baja");
   return warnings;
