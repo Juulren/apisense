@@ -46,6 +46,15 @@ Deno.serve(
       if (error || !data.user?.email) return null;
       return { id: data.user.id, email: data.user.email };
     },
+    async isProtected(userId) {
+      const { data, error } = await admin.rpc("is_protected_account", {
+        target: userId,
+      });
+      // If it cannot be asked, nothing gets deleted.
+      if (error || typeof data !== "boolean")
+        throw error ?? new Error("is_protected_account");
+      return data;
+    },
     async passwordIsCorrect(email, password) {
       const anon = createClient(
         url,

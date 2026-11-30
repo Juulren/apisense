@@ -1,5 +1,4 @@
-import { PGlite } from "@electric-sql/pglite";
-import { readFile } from "node:fs/promises";
+import type { PGlite } from "@electric-sql/pglite";
 import {
   afterAll,
   afterEach,
@@ -9,6 +8,7 @@ import {
   expect,
   it,
 } from "vitest";
+import { createDatabase } from "./scaffold";
 
 const ownerA = "aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa";
 const ownerB = "bbbbbbbb-bbbb-4bbb-bbbb-bbbbbbbbbbbb";
@@ -24,38 +24,7 @@ async function asUser(owner: string) {
   await db.exec("set role authenticated");
 }
 beforeAll(async () => {
-  db = await PGlite.create();
-  // Supabase service scaffolding only. Application tables, RLS and queue use the real migrations.
-  await db.exec(`
-    create role anon; create role authenticated; create role service_role bypassrls;
-    create schema auth; create table auth.users(id uuid primary key, raw_user_meta_data jsonb);
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
-    grant usage on schema auth, public to anon,authenticated,service_role;
-    create schema storage;
-    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
-    create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
-    create function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name,'/') $$;
-    grant usage on schema storage to authenticated;
-    grant select,insert,update on storage.objects to authenticated;
-    alter table storage.objects enable row level security;
-  `);
-  for (const migration of [
-    "202610200001_core.sql",
-    "202610210001_summary_queue.sql",
-    "202611020001_brood_cycles.sql",
-    "202611090001_apiary_profile_observations.sql",
-    "202611100001_edge_verdicts.sql",
-    "202611110001_profiles.sql",
-    "202611110002_delete_account_data.sql",
-    "202611200001_alert_events_push.sql",
-  ]) {
-    await db.exec(
-      await readFile(
-        new URL(`../migrations/${migration}`, import.meta.url),
-        "utf8",
-      ),
-    );
-  }
+  db = await createDatabase();
   await db.query("insert into auth.users(id) values ($1),($2)", [ownerA, ownerB]);
   await db.query(
     "insert into public.apiaries(id,user_id,name) values ($1,$2,'A'),($3,$4,'B')",
@@ -393,15 +362,16 @@ describe("Postgres RLS from migrations", () => {
       code: "42501",
     });
   });
+  // A write that may not happen is not refused (the phone would retry it for
+  // ever): the DevEUI is simply not taken, so no node data flows.
   it("links a DevEUI to a microphone only after claiming it", async () => {
     await registerNode();
     await asUser(ownerA);
-    await expect(
-      db.query(
-        "insert into public.iot_microphones(id,hive_id,mac_address,firmware_version,battery_level,sampling_rate_hz,is_online,dev_eui) values (gen_random_uuid(),$1,'AA','v1',90,16000,0,'70b3d57ed0000010')",
-        [hiveA],
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
+    const saved = await db.query(
+      "insert into public.iot_microphones(id,hive_id,mac_address,firmware_version,battery_level,sampling_rate_hz,is_online,dev_eui) values (gen_random_uuid(),$1,'AA','v1',90,16000,0,'70b3d57ed0000010') returning dev_eui",
+      [hiveA],
+    );
+    expect(saved.rows).toEqual([{ dev_eui: null }]);
   });
   it("lets the claimant link it and refuses anybody else", async () => {
     await registerNode();
@@ -415,12 +385,11 @@ describe("Postgres RLS from migrations", () => {
     );
     expect(linked.rows).toEqual([{ dev_eui: "70b3d57ed0000010" }]);
     await asUser(ownerB);
-    await expect(
-      db.query(
-        "insert into public.iot_microphones(id,hive_id,mac_address,firmware_version,battery_level,sampling_rate_hz,is_online,dev_eui) values (gen_random_uuid(),$1,'BB','v1',90,16000,0,'70b3d57ed0000010')",
-        [hiveB],
-      ),
-    ).rejects.toMatchObject({ code: "42501" });
+    const others = await db.query(
+      "insert into public.iot_microphones(id,hive_id,mac_address,firmware_version,battery_level,sampling_rate_hz,is_online,dev_eui) values (gen_random_uuid(),$1,'BB','v1',90,16000,0,'70b3d57ed0000010') returning dev_eui",
+      [hiveB],
+    );
+    expect(others.rows).toEqual([{ dev_eui: null }]);
   });
   it("still lets a microphone exist without a DevEUI (Bluetooth nodes)", async () => {
     await asUser(ownerA);

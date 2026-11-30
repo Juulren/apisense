@@ -10,6 +10,7 @@ function setup(overrides: Partial<DeleteAccountDependencies> = {}) {
   const deps: DeleteAccountDependencies = {
     authenticate: async (jwt) => (jwt === "good.jwt" ? USER : null),
     passwordIsCorrect: async (_e, p) => p === "correcta-123",
+    isProtected: async () => false,
     purgeStorage: async () => void calls.push("storage"),
     deleteData: async () => void calls.push("data"),
     deleteUser: async () => void calls.push("user"),
@@ -31,6 +32,25 @@ describe("delete-account", () => {
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ status: "deleted" });
     expect(calls).toEqual(["storage", "data", "user"]);
+  });
+  it("deletes nothing of the superadministrator, not even the files", async () => {
+    const { handler, calls } = setup({ isProtected: async () => true });
+    const res = await handler(post({ password: "correcta-123" }));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({
+      error: "La cuenta del superadministrador no se puede borrar",
+    });
+    expect(calls).toEqual([]);
+  });
+  it("deletes nothing when it cannot tell whether the account is protected", async () => {
+    const { handler, calls } = setup({
+      isProtected: async () => {
+        throw new Error("function public.is_protected_account does not exist");
+      },
+    });
+    const res = await handler(post({ password: "correcta-123" }));
+    expect(res.status).toBe(500);
+    expect(calls).toEqual([]);
   });
   it("deletes nothing with a wrong password", async () => {
     const { handler, calls } = setup();

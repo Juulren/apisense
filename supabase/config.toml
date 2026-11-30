@@ -40,6 +40,10 @@ verify_jwt = false
 [functions.lora-uplink]
 verify_jwt = false
 
+# A node that reaches the internet by itself authenticates with its own key.
+[functions.node-uplink]
+verify_jwt = false
+
 # Called by a signed-in user; the function validates the token itself and asks
 # for the password again before deleting anything.
 [functions.delete-account]

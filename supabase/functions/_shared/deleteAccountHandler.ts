@@ -13,6 +13,8 @@ const json = (data: unknown, status = 200) =>
 export interface DeleteAccountDependencies {
   /** Validates the bearer token and returns who it belongs to. */
   authenticate(jwt: string): Promise<{ id: string; email: string } | null>;
+  /** The superadministrator's account cannot be deleted. Throws if unknown. */
+  isProtected(userId: string): Promise<boolean>;
   /** Re-checks the password with a throwaway client (no session is kept). */
   passwordIsCorrect(email: string, password: string): Promise<boolean>;
   /** Removes every Storage object under `hive-audio/<userId>/`. */
@@ -47,6 +49,12 @@ export function createDeleteAccountHandler(deps: DeleteAccountDependencies) {
       if (!user) return json({ error: "Inicia sesión de nuevo" }, 401);
       if (!(await deps.passwordIsCorrect(user.email, password)))
         return json({ error: "La contraseña no es correcta" }, 403);
+      // Before anything is removed: files go first, the account last.
+      if (await deps.isProtected(user.id))
+        return json(
+          { error: "La cuenta del superadministrador no se puede borrar" },
+          403,
+        );
       await deps.purgeStorage(user.id);
       await deps.deleteData(user.id);
       await deps.deleteUser(user.id);
