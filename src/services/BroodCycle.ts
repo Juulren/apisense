@@ -1,13 +1,6 @@
 import type { Repository } from "../db/Repository";
 import type { BroodCycle, BroodStage } from "../db/types";
 
-export const broodStages: Record<BroodStage, string> = {
-  unknown: "Sin observación",
-  egg: "Huevos",
-  larva: "Larvas",
-  capped: "Cría operculada",
-  emerged: "Emergencia observada",
-};
 export const WORKER_CYCLE_DAYS = 21;
 const DAY = 86_400_000;
 export function localDate(now = new Date()) {

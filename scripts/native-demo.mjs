@@ -15,9 +15,6 @@ const env = {
   EXPO_PUBLIC_DEMO_ONLY: "1",
   EXPO_PUBLIC_SUPABASE_URL: "",
   EXPO_PUBLIC_SUPABASE_ANON_KEY: "",
-  EXPO_PUBLIC_MQTT_URL: "",
-  EXPO_PUBLIC_BLE_SERVICE_UUID: "",
-  EXPO_PUBLIC_BLE_CHARACTERISTIC_UUID: "",
 };
 const cli = require.resolve("expo/bin/cli");
 // Regenerate identifiers when switching between the field app and demo binary.

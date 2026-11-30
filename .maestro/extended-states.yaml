@@ -1,14 +1,12 @@
 appId: com.apisense.app
-name: Mapa errores y colmena sin lecturas
+name: Errores y colmena sin lecturas
 ---
 - openLink: apisense:///hives
-- assertVisible: "Mis colmenas"
-- tapOn: { text: "^Mapa$" }
+- extendedWaitUntil:
+    visible: "Buscar colmena"
+    timeout: 30000
 - scrollUntilVisible:
-    centerElement: true
-    element: { id: "demo-map" }
-- takeScreenshot: .artifacts/design/states/01-local-map
-- scrollUntilVisible:
+    direction: UP
     element: { text: "Nombre o código" }
 - tapOn: "Nombre o código"
 - inputText: zzz-no-existe
@@ -16,6 +14,9 @@ name: Mapa errores y colmena sin lecturas
 - scrollUntilVisible:
     element: { text: "No hay colmenas para esta búsqueda." }
 - takeScreenshot: .artifacts/design/states/02-empty-search
+- scrollUntilVisible:
+    element: { text: "Añadir colmena" }
+- tapOn: "Añadir colmena"
 - scrollUntilVisible:
     element: { text: "Colmena 09" }
 - tapOn: "Colmena 09"
@@ -38,39 +39,20 @@ name: Mapa errores y colmena sin lecturas
     element: { text: "Abrir QA sin lecturas" }
 - tapOn: "Abrir QA sin lecturas"
 - scrollUntilVisible:
-    element: { text: 'Ver lecturas guardadas \(0\)' }
-- tapOn: 'Ver lecturas guardadas \(0\)'
-- scrollUntilVisible:
-    element: { text: "Aún no hay lecturas de esta colmena. Vincula un micrófono desde el monitor acústico." }
-- takeScreenshot: .artifacts/design/states/03-empty-readings
-- scrollUntilVisible:
     direction: UP
-    element: { text: "Anotar observación de esta colmena" }
-- tapOn: "Anotar observación de esta colmena"
+    element: { text: "Anotar" }
+- tapOn: "Anotar"
 - scrollUntilVisible:
-    element: { text: "Guardar inspección" }
-- tapOn: "Guardar inspección"
+    element: { id: "inspection-save" }
+- tapOn: { id: "inspection-save" }
 - scrollUntilVisible:
-    element: { text: "Describe tu observación con al menos 10 caracteres" }
+    element: { text: "Escribe una nota de al menos 3 caracteres o elige cómo la ves" }
 - takeScreenshot: .artifacts/design/states/04-inspection-validation
 - openLink: apisense:///inspection?hiveId=00000000-0000-4000-8000-000000009999
 - scrollUntilVisible:
     direction: UP
-    element: { text: "Selecciona una colmena válida" }
+    element: { text: "Elige la colmena" }
 - scrollUntilVisible:
-    element: { text: "Guardar inspección" }
-- assertVisible: { text: "Guardar inspección", enabled: false }
+    element: { id: "inspection-save" }
+- assertVisible: { id: "inspection-save", enabled: false }
 - takeScreenshot: .artifacts/design/states/05-invalid-hive-disabled
-- openLink: apisense:///monitor?hiveId=00000000-0000-4000-8000-000000000102&sampleId=00000000-0000-4000-8000-000000009999
-- assertVisible: "La lectura solicitada no está disponible en esta colmena"
-- scrollUntilVisible:
-    centerElement: true
-    element: { text: "Escuchar zumbido" }
-- assertVisible: { text: "Escuchar zumbido", enabled: false }
-- takeScreenshot: .artifacts/design/states/06-unavailable-reading
-- scrollUntilVisible:
-    direction: UP
-    centerElement: true
-    element: { text: "Mostrar última lectura" }
-- tapOn: "Mostrar última lectura"
-- assertNotVisible: "La lectura solicitada no está disponible en esta colmena"

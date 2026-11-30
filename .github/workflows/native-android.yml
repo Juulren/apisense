@@ -59,7 +59,7 @@ env:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: Reserve space for Android build and emulator
@@ -80,8 +80,33 @@ jobs:
           cache-read-only: false
       - run: npm ci
         if: inputs.artifact_run_id == ''
+      - name: Prepare push notifications (only if the owner configured Firebase)
+        if: inputs.artifact_run_id == ''
+        env:
+          GOOGLE_SERVICES_B64: ${{ secrets.GOOGLE_SERVICES_JSON_B64 }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_B64" ]; then
+            echo "$GOOGLE_SERVICES_B64" | base64 -d > "$RUNNER_TEMP/google-services.json"
+            echo "GOOGLE_SERVICES_JSON=$RUNNER_TEMP/google-services.json" >> "$GITHUB_ENV"
+            echo "EXPO_PUBLIC_PUSH_ENABLED=1" >> "$GITHUB_ENV"
+            echo "Push notifications enabled for this build."
+          else
+            echo "No Firebase secret: building without push notifications."
+          fi
       - run: npx expo prebuild --platform android --no-install
         if: inputs.artifact_run_id == ''
+      # The APK to hand out: only the code real phones need, so it is much smaller.
+      - name: Build the phone APK (arm64 only)
+        if: inputs.artifact_run_id == ''
+        run: |
+          set -o pipefail
+          mkdir -p .artifacts
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --build-cache -PreactNativeArchitectures=arm64-v8a --max-workers=2 --console=plain -x lint -x test 2>&1 | tee ../.artifacts/android-phone-build.log
+          cp app/build/outputs/apk/release/app-release.apk ../.artifacts/apisense-telefono-arm64.apk
+          cd ..
+          sha256sum .artifacts/apisense-telefono-arm64.apk > .artifacts/apisense-telefono-arm64.sha256
       - name: Build standalone field APK
         if: inputs.artifact_run_id == ''
         run: |
@@ -169,6 +194,8 @@ jobs:
             .artifacts/*.json
             .artifacts/*.png
             .artifacts/*.sha256
+            .artifacts/apisense-telefono-arm64.apk
+            android/app/build/outputs/mapping/release/mapping.txt
             .artifacts/android-field-maestro/
             .artifacts/android-field-maestro-retry/
             .artifacts/android-field-offline-maestro/

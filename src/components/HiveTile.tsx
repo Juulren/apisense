@@ -1,63 +1,65 @@
 import { Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { Badge, Card, Icon, Label, Row } from "./ui";
-import { useApp } from "../state/AppProvider";
-import { latestSample, latestSummary, statusLabel } from "../state/selectors";
-import type { Hive } from "../db/types";
+import { Card, Icon, Label, Row } from "./ui";
 import { useTheme } from "./ui/theme";
-export function HiveTile({ hive }: { hive: Hive }) {
-  const { data } = useApp();
+import { hiveSigns, TINT, useHiveLook } from "./hiveLook";
+import { HiveIcon } from "./HiveIcon";
+import type { HiveReview } from "../services/HiveStatus";
+import type { Hive } from "../db/types";
+
+/** One hive in the grid: its icon, its name and, in one word, where it stands. */
+export function HiveTile({ hive, review }: { hive: Hive; review: HiveReview }) {
   const { colors } = useTheme();
-  const sample = latestSample(data.samples, hive.id),
-    summary = latestSummary(data.summaries, hive.id),
-    mic = data.microphones.find((m) => m.hive_id === hive.id);
-  const warning = summary && summary.overall_status !== "optimal";
+  const look = useHiveLook();
+  const { outline, ink } = look[review.state];
+  const dashed = review.state === "unreviewed" || review.state === "stale";
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Abrir ${hive.code}`}
-      onPress={() =>
-        router.push({ pathname: "/hive/[id]", params: { id: hive.id } })
-      }
-      style={{ width: "48%" }}
+      accessibilityHint={[review.label, review.line].filter(Boolean).join(", ")}
+      testID={`hive-row-${hive.code}`}
+      onPress={() => router.push({ pathname: "/hive/[id]", params: { id: hive.id } })}
+      style={{ flex: 1 }}
     >
       <Card
-        tone={warning ? "amber" : undefined}
-        style={{ padding: 14, minHeight: 170, gap: 12 }}
+        style={{
+          flex: 1,
+          minHeight: 148,
+          padding: 12,
+          gap: 6,
+          alignItems: "center",
+          justifyContent: "center",
+          borderWidth: 2,
+          borderColor: outline,
+          borderStyle: dashed ? "dashed" : "solid",
+        }}
       >
-        <Row>
-          <Label bold size={12} style={{ flex: 1 }}>
-            {hive.code}
-          </Label>
-          <Icon
-            name={warning ? "warning-amber" : "circle"}
-            size={warning ? 16 : 8}
-            color={warning ? "#D97706" : "#10B981"}
-          />
-        </Row>
-        <Badge
-          label={statusLabel(summary?.overall_status)}
-          tone={warning ? "amber" : summary ? "green" : "neutral"}
-        />
-        <Label muted size={11}>
-          {sample
-            ? warning
-              ? "Patrón por verificar"
-              : "Actividad acústica estable"
-            : "Vincula un micrófono"}
+        <HiveIcon size={48} color={colors.amberText} />
+        <Label bold size={17} style={{ alignSelf: "stretch", textAlign: "center" }}>
+          {hive.code}
         </Label>
-        <View style={{ height: 1, backgroundColor: colors.border }} />
-        <Row>
-          <Label muted size={11}>
-            {sample ? `${Math.round(sample.dominant_freq_hz)} Hz` : "— Hz"}
-          </Label>
-          <Row style={{ gap: 2 }}>
-            <Icon name="battery-full" size={14} color={colors.muted} />
-            <Label muted size={11}>
-              {mic ? `${Math.round(mic.battery_level)}%` : "—"}
+        <View
+          style={{
+            borderRadius: 13,
+            paddingHorizontal: 10,
+            paddingVertical: 3,
+            backgroundColor: ink + TINT,
+            maxWidth: "100%",
+          }}
+        >
+          <Row style={{ gap: 5, justifyContent: "center" }}>
+            <Icon name={hiveSigns[review.state]} size={15} color={ink} />
+            <Label bold size={13} color={ink} style={{ flexShrink: 1 }}>
+              {review.label}
             </Label>
           </Row>
-        </Row>
+        </View>
+        {review.line ? (
+          <Label muted size={12} style={{ alignSelf: "stretch", textAlign: "center" }}>
+            {review.line}
+          </Label>
+        ) : null}
       </Card>
     </Pressable>
   );

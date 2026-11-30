@@ -1,30 +1,28 @@
 import { ActivityIndicator, View } from "react-native";
-import { Redirect } from "expo-router";
 import type { ComponentProps, ReactNode } from "react";
 import { Screen } from "./ui/Screen";
 import { Label } from "./ui";
 import { useApp } from "../state/AppProvider";
+import { headerStatus } from "../services/HeaderStatus";
+import { StartAt } from "./StartAt";
 export function AppScreen(props: ComponentProps<typeof Screen>) {
-  const { workspace, busy, syncState, error } = useApp();
+  const { workspace, busy, syncState, error, reload, data } = useApp();
   if (busy)
     return (
-      <Screen nav={false}>
+      <Screen>
         <ActivityIndicator />
         <Label>Abriendo tu base local…</Label>
       </Screen>
     );
-  if (!workspace) return <Redirect href="/login" />;
-  const status = workspace.demo
-    ? "Demo · local"
-    : syncState.status === "syncing"
-      ? "Sincronizando"
-      : syncState.status === "error"
-        ? "Sync pendiente"
-        : syncState.status === "offline"
-          ? "Sin conexión"
-          : "En línea";
+  if (!workspace) return <StartAt href="/login" />;
+  const status = headerStatus({
+    demo: workspace.demo,
+    sync: syncState.status,
+    offlineMode: data.settings.offline === "1",
+    pending: data.pending,
+  });
   return (
-    <Screen {...props} status={status}>
+    <Screen onRefresh={reload} {...props} status={status}>
       {error ? (
         <View accessibilityRole="alert">
           <Label tone="warning">{error}</Label>

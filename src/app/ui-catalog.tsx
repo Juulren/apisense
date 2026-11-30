@@ -24,7 +24,6 @@ export default function Catalog() {
       title="Componentes UI"
       subtitle="Apisense · Especificación de Stitch"
       back
-      nav={false}
     >
       <Section title="Botones y acciones">
         <Card>
@@ -34,15 +33,9 @@ export default function Catalog() {
             onPress={() => setNotice("Acción primaria seleccionada")}
           />
           <Button
-            label="Anotar inspección"
+            label="Anotar observación"
             icon="add-circle-outline"
             onPress={() => setNotice("Acción de campo seleccionada")}
-          />
-          <Button
-            label="Escuchar zumbido"
-            variant="audio"
-            icon="volume-up"
-            onPress={() => setNotice("Ejemplo de botón de audio")}
           />
           <Button
             label="Sincronizar"

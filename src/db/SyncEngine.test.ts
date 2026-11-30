@@ -109,6 +109,78 @@ async function sample(f: Awaited<ReturnType<typeof setup>>) {
   });
 }
 
+describe("a quick refresh", () => {
+  it("asks for every table at once and saves them in order", async () => {
+    const f = await setup();
+    const release: (() => void)[] = [];
+    const asked: Table[] = [];
+    const saved: Table[] = [];
+    const apply = f.local.applyRemote.bind(f.local);
+    vi.spyOn(f.local, "applyRemote").mockImplementation(async (table, rows) => {
+      saved.push(table);
+      await apply(table, rows);
+    });
+    vi.mocked(f.remote.page).mockImplementation(((table: Table) => {
+      asked.push(table);
+      return new Promise((done) =>
+        release.push(() =>
+          done(table === "apiaries" ? [{ ...f.apiary, id: randomUUID(), synced_at: f.apiary.updated_at }] : []),
+        ),
+      );
+    }) as never);
+    f.connect();
+    const run = f.engine.sync();
+    await vi.waitFor(() => expect(asked).toEqual([...TABLES]));
+    // The last to be asked answers first; nothing is saved out of order.
+    release.reverse().forEach((done) => done());
+    await run;
+    expect(saved).toEqual(["apiaries"]);
+  });
+  it("fails as a whole when one table fails, and keeps the old checkpoint", async () => {
+    const f = await setup();
+    vi.mocked(f.remote.page).mockImplementation((async (table: Table) => {
+      if (table === "edge_verdicts") throw new Error("network");
+      return [];
+    }) as never);
+    f.connect();
+    await expect(f.engine.sync()).rejects.toThrow("network");
+    expect(await f.local.checkpoint()).toBeNull();
+  });
+  it("runs once more when asked while one is already under way", async () => {
+    const f = await setup();
+    f.connect();
+    await f.engine.sync();
+    vi.mocked(f.remote.clock).mockClear();
+    const running = f.engine.sync();
+    await Promise.all([f.engine.syncNow(), f.engine.syncNow(), running]);
+    expect(f.remote.clock).toHaveBeenCalledTimes(2);
+  });
+  it("does not redraw the app when a sync brings nothing new", async () => {
+    const f = await setup();
+    f.connect();
+    await f.engine.sync();
+    const [apiary] = await f.local.list("apiaries");
+    // The overlap of two minutes brings the same row again.
+    vi.mocked(f.remote.page).mockImplementation((async (table: Table) =>
+      table === "apiaries" ? [{ ...apiary! }] : []) as never);
+    await f.engine.sync();
+    let redraws = 0;
+    const states: string[] = [];
+    f.local.subscribe(() => redraws++);
+    f.engine.subscribe(() => states.push(f.engine.snapshot().status));
+    await f.engine.sync();
+    expect(redraws).toBe(0);
+    expect(states).toEqual(["idle"]);
+    // A real change still shows.
+    vi.mocked(f.remote.page).mockImplementation((async (table: Table) =>
+      table === "apiaries"
+        ? [{ ...apiary!, name: "Otro nombre", updated_at: "2026-10-21T00:00:00.000Z", synced_at: "2026-10-21T00:00:00.000Z" }]
+        : []) as never);
+    await f.engine.sync();
+    expect(redraws).toBe(1);
+  });
+});
+
 describe("SQLite transactions and synchronization", () => {
   it("rolls back invalid writes together with their queue entry", async () => {
     const f = await setup();
@@ -253,6 +325,55 @@ describe("SQLite transactions and synchronization", () => {
     expect(vi.mocked(f.remote.page).mock.calls.map((c) => c[0])).toEqual(
       TABLES,
     );
+  });
+  it("downloads node verdicts and pushes the owner's review", async () => {
+    const f = await setup();
+    const base = {
+      hive_id: f.hive.id,
+      device_id: null,
+      recorded_at: "2026-11-10T10:00:00.000Z",
+      source: "lora" as const,
+      format_version: 1,
+      class_map_version: 1,
+      class_code: 1,
+      confidence: 0.8,
+      temperature_c: 27.3,
+      battery_v: 3.9,
+      flags: 0,
+      uplink_counter: 7,
+      dedupe_key: "70b3d57ed0000001:7:",
+      raw_payload: null,
+      review: null,
+      reviewed_at: null,
+      review_note: null,
+    };
+    const remote = await f.local.save("edge_verdicts", { ...base });
+    // Pretend the server inserted it first and the phone only learns it by pulling.
+    const fromServer = {
+      ...remote,
+      id: randomUUID(),
+      dedupe_key: "70b3d57ed0000001:8:",
+      class_code: 0,
+    };
+    vi.mocked(f.remote.page).mockImplementation(
+      async <K extends Table>(table: K): Promise<EntityMap[K][]> =>
+        (table === "edge_verdicts" ? [fromServer] : []) as EntityMap[K][],
+    );
+    f.connect();
+    await f.engine.sync();
+    const all = await f.local.list("edge_verdicts");
+    expect(all.map((v) => v.class_code).sort()).toEqual([0, 1]);
+    await f.local.save("edge_verdicts", {
+      ...remote,
+      review: "false_alarm",
+      reviewed_at: "2026-11-10T11:00:00.000Z",
+    });
+    await f.engine.sync();
+    expect(f.remote.upsert).toHaveBeenCalledWith(
+      "edge_verdicts",
+      expect.objectContaining({ id: remote.id, review: "false_alarm" }),
+    );
+    expect(await f.local.pendingCount()).toBe(0);
   });
   it("pushes and downloads brood cycles through the account sync queue", async () => {
     const f = await setup();

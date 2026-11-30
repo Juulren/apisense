@@ -1,12 +1,11 @@
 appId: com.apisense.app
-name: App de campo Android con cuentas Supabase, audio privado y sincronización
+name: App de campo Android con cuentas Supabase y sincronización
 ---
 - launchApp
 - scrollUntilVisible:
     centerElement: false
     element:
-      text: "Comenzar"
-- tapOn: "Comenzar"
+      id: "login-email"
 - tapOn:
     id: "login-email"
 - inputText: ${MAESTRO_QA_A_EMAIL}
@@ -22,12 +21,15 @@ name: App de campo Android con cuentas Supabase, audio privado y sincronización
 - scrollUntilVisible:
     centerElement: true
     element:
-      text: "Entrar al Apiario"
-- tapOn: "Entrar al Apiario"
+      id: "login-submit"
+- tapOn:
+    id: "login-submit"
 - extendedWaitUntil:
-    visible: "Buenos días, apicultor"
+    visible: "(Buenos días|Buenas tardes|Buenas noches), apicultor"
     timeout: 60000
 - assertNotVisible: "Datos de demostración · Sin envío a nube"
+- tapOn:
+    id: "nav-Colmenas"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -35,28 +37,15 @@ name: App de campo Android con cuentas Supabase, audio privado y sincronización
     timeout: 60000
 - takeScreenshot: .artifacts/field-account-a
 - tapOn:
-    id: "nav-Acústica"
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      text: "Escuchar zumbido"
-- tapOn: "Escuchar zumbido"
-- extendedWaitUntil:
-    visible: "Audio en reproducción"
-    timeout: 15000
-- tapOn: "Detener audio"
-- assertVisible: "Audio detenido"
-- takeScreenshot: .artifacts/field-private-audio
-- tapOn:
     id: "nav-Ajustes"
 - scrollUntilVisible:
     centerElement: true
     element:
-      text: "Modo sin conexión"
+      id: "offline-toggle"
 - tapOn:
     id: "offline-toggle"
 - tapOn:
-    id: "nav-Inicio"
+    id: "nav-Colmenas"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -65,8 +54,8 @@ name: App de campo Android con cuentas Supabase, audio privado y sincronización
 - scrollUntilVisible:
     centerElement: true
     element:
-      text: "Anotar inspección"
-- tapOn: "Anotar inspección"
+      text: "Anotar"
+- tapOn: "Anotar"
 - tapOn:
     id: "inspection-notes"
 - inputText: ${MAESTRO_QA_NOTE}
@@ -74,10 +63,11 @@ name: App de campo Android con cuentas Supabase, audio privado y sincronización
 - scrollUntilVisible:
     centerElement: true
     element:
-      text: "Guardar inspección"
-- tapOn: "Guardar inspección"
+      id: "inspection-save"
+- tapOn:
+    id: "inspection-save"
 - scrollUntilVisible:
     centerElement: false
     element:
-      text: "Inspección guardada en este dispositivo.*"
+      text: "Guardada en este teléfono.*"
 - stopApp

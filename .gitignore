@@ -27,3 +27,16 @@ mockups/
 
 expo-env.d.ts
 # @end expo-cli
+
+# Edge AI phase 0: recordings stay local
+tools/edge-ai/data/
+__pycache__/
+*.pyc
+# Test run output
+.vitest/
+# Firebase: never in the repository (the service account key is secret)
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccount*.json

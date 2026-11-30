@@ -2,45 +2,49 @@ appId: com.apisense.app
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: "Buenos días, apicultor"
+    visible: "(Buenos días|Buenas tardes|Buenas noches), apicultor"
     timeout: 60000
 - tapOn:
     id: "nav-Ajustes"
 - scrollUntilVisible:
     centerElement: true
     element:
-      text: "Modo sin conexión"
+      id: "offline-toggle"
+# The observation made offline is still waiting: without this, the wait below
+# could pass without anything having been sent.
+- assertVisible: "[0-9]+ sin enviar"
+# Turning "Sin conexión" off starts a sync. Pulling down is not covered here.
 - tapOn:
     id: "offline-toggle"
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      text: "Forzar sincronización local a nube"
-- tapOn: "Forzar sincronización local a nube"
-- scrollUntilVisible:
-    centerElement: true
-    element:
-      text: "0 registros en cola local"
+- extendedWaitUntil:
+    notVisible: ".*sin enviar.*"
     timeout: 60000
+- assertNotVisible: "No se pudo actualizar.*"
 - takeScreenshot: .artifacts/field-synchronized
 - scrollUntilVisible:
     centerElement: false
     element:
-      text: "Cerrar sesión local"
-- tapOn: "Cerrar sesión local"
+      id: "logout"
+- tapOn:
+    id: "logout"
 - scrollUntilVisible:
     centerElement: false
     element:
-      text: "Comenzar"
+      id: "logout-confirm"
+- tapOn:
+    id: "logout-confirm"
+- scrollUntilVisible:
+    centerElement: false
+    element:
+      id: "login-email"
     timeout: 60000
 - stopApp
 - launchApp
 - scrollUntilVisible:
     centerElement: false
     element:
-      text: "Comenzar"
-- assertNotVisible: "Buenos días, apicultor"
-- tapOn: "Comenzar"
+      id: "login-email"
+- assertNotVisible: "(Buenos días|Buenas tardes|Buenas noches), apicultor"
 - tapOn:
     id: "login-email"
 - inputText: ${MAESTRO_QA_B_EMAIL}
@@ -56,11 +60,14 @@ appId: com.apisense.app
 - scrollUntilVisible:
     centerElement: true
     element:
-      text: "Entrar al Apiario"
-- tapOn: "Entrar al Apiario"
+      id: "login-submit"
+- tapOn:
+    id: "login-submit"
 - extendedWaitUntil:
-    visible: "Buenos días, apicultor"
+    visible: "(Buenos días|Buenas tardes|Buenas noches), apicultor"
     timeout: 60000
+- tapOn:
+    id: "nav-Colmenas"
 - scrollUntilVisible:
     centerElement: true
     element:
@@ -73,5 +80,12 @@ appId: com.apisense.app
 - scrollUntilVisible:
     centerElement: false
     element:
-      text: "Cerrar sesión local"
-- tapOn: "Cerrar sesión local"
+      id: "logout"
+- tapOn:
+    id: "logout"
+- scrollUntilVisible:
+    centerElement: false
+    element:
+      id: "logout-confirm"
+- tapOn:
+    id: "logout-confirm"

@@ -1,7 +1,8 @@
-import { useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -45,8 +46,13 @@ export function Label({
   accessibilityRole,
   accessibilityLiveRegion,
   tone,
+  maxFontSizeMultiplier,
+  selectable,
 }: {
   children: ReactNode;
+  /** Text a person may want to copy. */
+  selectable?: boolean;
+  maxFontSizeMultiplier?: number;
   muted?: boolean;
   size?: number;
   bold?: boolean;
@@ -61,7 +67,9 @@ export function Label({
   const { colors } = useTheme();
   return (
     <Text
+      selectable={selectable}
       accessibilityRole={accessibilityRole}
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       accessibilityLiveRegion={
         accessibilityLiveRegion ?? (tone ? "polite" : undefined)
       }
@@ -127,7 +135,8 @@ export function Button({
   label: string;
   onPress: () => void | Promise<void>;
   icon?: IconName;
-  variant?: "primary" | "secondary" | "audio" | "sync" | "ghost";
+  /** "danger" is only for what cannot be undone. */
+  variant?: "primary" | "secondary" | "audio" | "sync" | "ghost" | "danger";
   disabled?: boolean;
   loading?: boolean;
   compact?: boolean;
@@ -141,6 +150,7 @@ export function Button({
     audio: tokens.audio,
     sync: tokens.sync,
     ghost: "transparent",
+    danger: tokens.danger,
   }[variant];
   const foreground =
     variant === "primary"
@@ -152,9 +162,6 @@ export function Button({
           : "#FFFFFF";
   return (
     <Pressable
-      // NativeWind's interop drops functional inline styles. This component
-      // uses only native inline styles, so preserve Pressable's callback.
-      cssInterop={false}
       testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -202,6 +209,39 @@ export function Button({
       >
         {label}
       </Label>
+    </Pressable>
+  );
+}
+/** A button that is only an icon: 48 dp to touch, always with a spoken label. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  expanded,
+  testID,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  /** For one that opens and closes something. */
+  expanded?: boolean;
+  testID?: string;
+}) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={expanded === undefined ? undefined : { expanded }}
+      onPress={onPress}
+      style={{
+        minWidth: 48,
+        minHeight: 48,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <Icon name={icon} />
     </Pressable>
   );
 }
@@ -264,7 +304,7 @@ export function Badge({
     >
       <Text
         style={{
-          fontFamily: "Inter",
+          fontFamily: "Jakarta",
           fontSize: 11,
           color: tone === "neutral" ? colors.muted : colors[`${tone}Text`],
         }}
@@ -357,68 +397,98 @@ export function Toggle({
     </Row>
   );
 }
+/**
+ * Choices as chips. With `scroll` they sit in ONE row you can drag sideways (for
+ * long lists such as the hives); the chosen one is scrolled into view.
+ */
+const SEGMENT_TEXT = { alignSelf: "stretch", textAlign: "center" } as const;
 export function Segmented<T extends string>({
   value,
   options,
   onChange,
+  scroll = false,
 }: {
   value: T;
   options: { value: T; label: string; description?: string }[];
   onChange: (v: T) => void;
+  scroll?: boolean;
 }) {
   const { colors } = useTheme();
   const { fontScale, width } = useWindowDimensions();
   const largeText = fontScale > 1.2;
   const rows = width < 380 || options.some((option) => option.description);
+  const strip = useRef<ScrollView>(null);
+  const offsets = useRef<Record<string, { x: number; w: number }>>({});
+  const placed = useRef(false);
+  useEffect(() => {
+    const at = offsets.current[value];
+    if (scroll && at) strip.current?.scrollTo({ x: Math.max(0, at.x - 24), animated: true });
+  }, [value, scroll]);
+  const chips = options.map((option) => (
+    <Pressable
+      key={option.value}
+      accessibilityRole="radio"
+      accessibilityLabel={
+        option.description ? `${option.label} · ${option.description}` : option.label
+      }
+      accessibilityState={{ checked: option.value === value }}
+      aria-checked={option.value === value}
+      onPress={() => onChange(option.value)}
+      onLayout={(e) => {
+        offsets.current[option.value] = {
+          x: e.nativeEvent.layout.x,
+          w: e.nativeEvent.layout.width,
+        };
+        // First layout: bring the chosen chip into view (later changes use the effect above).
+        if (scroll && option.value === value && !placed.current) {
+          placed.current = true;
+          strip.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - 24), animated: false });
+        }
+      }}
+      style={{
+        ...(scroll
+          ? { minWidth: 112 }
+          : { flexGrow: 1, flexBasis: largeText ? (rows ? "100%" : "45%") : 100 }),
+        borderWidth: option.value === value ? 2 : 1,
+        borderColor: option.value === value ? tokens.honey : colors.border,
+        borderRadius: 12,
+        padding: 12,
+        minHeight: 48,
+        alignItems: "center",
+        justifyContent: "center",
+        gap: 3,
+        backgroundColor: option.value === value ? colors.amber : colors.card,
+      }}
+    >
+      {/* The whole width of its button: a name that needs two lines was measured as one and cut. */}
+      <Label size={12} bold color={option.value === value ? colors.amberText : colors.muted} style={SEGMENT_TEXT}>
+        {option.label}
+      </Label>
+      {option.description ? (
+        <Label size={12} color={option.value === value ? colors.amberText : colors.muted} style={SEGMENT_TEXT}>
+          {option.description}
+        </Label>
+      ) : null}
+    </Pressable>
+  ));
+  if (scroll)
+    return (
+      <ScrollView
+        ref={strip}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        accessibilityRole="radiogroup"
+        contentContainerStyle={{ gap: 8, paddingVertical: 2, paddingRight: 8 }}
+      >
+        {chips}
+      </ScrollView>
+    );
   return (
     <View
       accessibilityRole="radiogroup"
       style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}
     >
-      {options.map((option) => (
-        <Pressable
-          key={option.value}
-          accessibilityRole="radio"
-          accessibilityLabel={
-            option.description
-              ? `${option.label} · ${option.description}`
-              : option.label
-          }
-          accessibilityState={{ checked: option.value === value }}
-          aria-checked={option.value === value}
-          onPress={() => onChange(option.value)}
-          style={{
-            flexGrow: 1,
-            flexBasis: largeText ? (rows ? "100%" : "45%") : 100,
-            borderWidth: option.value === value ? 2 : 1,
-            borderColor: option.value === value ? tokens.honey : colors.border,
-            borderRadius: 12,
-            padding: 12,
-            minHeight: 48,
-            alignItems: "center",
-            justifyContent: "center",
-            gap: 3,
-            backgroundColor:
-              option.value === value ? colors.amber : colors.card,
-          }}
-        >
-          <Label
-            size={12}
-            bold
-            color={option.value === value ? colors.amberText : colors.muted}
-          >
-            {option.label}
-          </Label>
-          {option.description ? (
-            <Label
-              size={12}
-              color={option.value === value ? colors.amberText : colors.muted}
-            >
-              {option.description}
-            </Label>
-          ) : null}
-        </Pressable>
-      ))}
+      {chips}
     </View>
   );
 }
@@ -443,7 +513,7 @@ export function Metric({
       <Text
         style={{
           color: colors.text,
-          fontFamily: "InterBold",
+          fontFamily: "JakartaBold",
           fontSize: 27,
           fontVariant: ["tabular-nums"],
         }}

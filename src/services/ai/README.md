@@ -2,7 +2,7 @@
 
 acoustics.ts implementa FFT radix-2 con ventana Hann (2048), 26 filtros Mel y DCT de 13 MFCC promediados en hasta 64 ventanas distribuidas del clip, RMS dBFS y planitud espectral. La representación es una especificación concreta: un modelo entrenado con otro preprocesamiento no es compatible sin adaptación.
 
-OnnxModel usa `onnxruntime-react-native` en Android e iOS. Verifica SHA-256, normaliza con mean/std de su manifiesto y exige tensor float32 [1,13] de entrada y cinco probabilidades de salida (healthy, swarming, queenless, pest_disturbance, unknown). No necesita recursos WASM ni hosting. El modelo no se descarga implícitamente ni se inventa. Sin modelo, AcousticClassifier usa reglas experimentales y se abstiene en el solapamiento 400–550Hz. Estas puntuaciones no son probabilidades calibradas.
+La app no ejecuta ningún modelo: se quitó el adaptador ONNX y su librería (pesaba unos 35 MB y nada lo usaba). AcousticClassifier usa reglas experimentales y se abstiene en el solapamiento 400–550Hz. Estas puntuaciones no son probabilidades calibradas. El detector real corre en el nodo (`tools/edge-ai`).
 
 No se proporcionó modelo entrenado, dataset de abejas etiquetado ni su manifiesto. La app arranca con reglas claramente identificadas. No puede confirmar reina, plagas ni enjambrazón. #8 mantiene abierta la validación científica y en hardware. El manifiesto ahora exige versión de contrato, `apisense-mfcc-v1`, tasa de muestreo y orden explícito de clases. La app se abstiene si las características del firmware no declaran ese contrato o usan otra tasa; rechaza desbordamientos float32 y manifiestos incompatibles. Ver el [contrato completo y aceptación](../../../docs/IOT_MODEL_ACCEPTANCE.md).
 

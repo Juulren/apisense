@@ -5,6 +5,10 @@ export const columns = {
     "latitude",
     "longitude",
     "check_interval_minutes",
+    "region_preset",
+    "seasons_json",
+    "weather_enabled",
+    "checkin_frequency",
   ],
   hives: [
     "apiary_id",
@@ -22,6 +26,7 @@ export const columns = {
     "is_online",
     "last_seen_at",
     "calibration_db",
+    "dev_eui",
   ],
   audio_samples: [
     "hive_id",
@@ -49,7 +54,19 @@ export const columns = {
     "created_at",
     "engine_version",
   ],
-  inspections: ["hive_id", "inspected_at", "notes", "tags_json", "queen_seen"],
+  inspections: [
+    "hive_id",
+    "inspected_at",
+    "notes",
+    "tags_json",
+    "queen_seen",
+    "queen_state",
+    "eggs_state",
+    "queen_cells",
+    "activity",
+    "population",
+    "stores",
+  ],
   brood_cycles: [
     "hive_id",
     "cohort_label",
@@ -58,6 +75,25 @@ export const columns = {
     "observed_stage",
     "observed_at",
     "ended_at",
+  ],
+  edge_verdicts: [
+    "hive_id",
+    "device_id",
+    "recorded_at",
+    "source",
+    "format_version",
+    "class_map_version",
+    "class_code",
+    "confidence",
+    "temperature_c",
+    "battery_v",
+    "flags",
+    "uplink_counter",
+    "dedupe_key",
+    "raw_payload",
+    "review",
+    "reviewed_at",
+    "review_note",
   ],
 } as const;
 const common = `id TEXT PRIMARY KEY NOT NULL, updated_at TEXT NOT NULL, synced_at TEXT, deleted_at TEXT, local_revision INTEGER NOT NULL DEFAULT 0`;
@@ -90,4 +126,54 @@ CREATE TABLE IF NOT EXISTS brood_cycles (
 );
 CREATE INDEX IF NOT EXISTS brood_hive_start ON brood_cycles(hive_id,started_on);
 PRAGMA user_version = 2;
+`;
+// Additive only: nullable columns or columns with defaults, so rows written by
+// older versions stay valid. Values are mirrored by the remote migration.
+export const migrationV3 = `
+ALTER TABLE apiaries ADD COLUMN region_preset TEXT CHECK(region_preset IS NULL OR region_preset IN ('yucatan','custom'));
+ALTER TABLE apiaries ADD COLUMN seasons_json TEXT CHECK(seasons_json IS NULL OR length(seasons_json) <= 8192);
+ALTER TABLE apiaries ADD COLUMN weather_enabled INTEGER NOT NULL DEFAULT 0 CHECK(weather_enabled IN (0,1));
+ALTER TABLE inspections ADD COLUMN queen_state TEXT CHECK(queen_state IS NULL OR queen_state IN ('seen','not_seen','virgin_seen'));
+ALTER TABLE inspections ADD COLUMN eggs_state TEXT CHECK(eggs_state IS NULL OR eggs_state IN ('none','fresh','multiple'));
+ALTER TABLE inspections ADD COLUMN queen_cells TEXT CHECK(queen_cells IS NULL OR queen_cells IN ('none','present'));
+ALTER TABLE apiaries ADD COLUMN checkin_frequency TEXT NOT NULL DEFAULT 'weekly' CHECK(checkin_frequency IN ('daily','weekly','off'));
+ALTER TABLE inspections ADD COLUMN activity TEXT CHECK(activity IS NULL OR activity IN ('low','normal','high'));
+ALTER TABLE inspections ADD COLUMN population TEXT CHECK(population IS NULL OR population IN ('down','stable','up'));
+ALTER TABLE inspections ADD COLUMN stores TEXT CHECK(stores IS NULL OR stores IN ('low','medium','high'));
+PRAGMA user_version = 3;
+`;
+// 0.2.1: reserved version. An earlier draft switched the weather on for every
+// apiary that had a location, but the old default (off) cannot be told apart from
+// "the user turned it off", so nobody's choice is changed: the weather is on by
+// default only for apiaries created from now on and for the demo (see demo.ts).
+export const migrationV4 = `
+PRAGMA user_version = 4;
+`;
+// Verdicts sent by the hive node (the classifier runs on the ESP32; only a small
+// code travels). Rows arrive from the server (LoRaWAN uplink function) or from
+// the app itself (BLE/MQTT/demo). dev_eui links a node to its hive.
+export const migrationV5 = `
+CREATE TABLE IF NOT EXISTS edge_verdicts (
+  ${common}, hive_id TEXT NOT NULL REFERENCES hives(id), device_id TEXT,
+  recorded_at TEXT NOT NULL,
+  source TEXT NOT NULL CHECK(source IN ('lora','ble','mqtt','simulator')),
+  format_version INTEGER NOT NULL CHECK(format_version BETWEEN 0 AND 15),
+  class_map_version INTEGER NOT NULL CHECK(class_map_version BETWEEN 1 AND 15),
+  class_code INTEGER NOT NULL CHECK(class_code BETWEEN 0 AND 255),
+  confidence REAL NOT NULL CHECK(confidence BETWEEN 0 AND 1),
+  temperature_c REAL CHECK(temperature_c IS NULL OR temperature_c BETWEEN -40 AND 85),
+  battery_v REAL CHECK(battery_v IS NULL OR battery_v BETWEEN 0 AND 6),
+  flags INTEGER NOT NULL DEFAULT 0 CHECK(flags BETWEEN 0 AND 15),
+  uplink_counter INTEGER CHECK(uplink_counter IS NULL OR uplink_counter >= 0),
+  dedupe_key TEXT, raw_payload TEXT CHECK(raw_payload IS NULL OR length(raw_payload) <= 64),
+  review TEXT CHECK(review IS NULL OR review IN ('seen','false_alarm','confirmed')),
+  reviewed_at TEXT,
+  review_note TEXT CHECK(review_note IS NULL OR length(review_note) <= 500),
+  CHECK((review IS NULL AND reviewed_at IS NULL) OR (review IS NOT NULL AND reviewed_at IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS edge_dedupe ON edge_verdicts(dedupe_key);
+CREATE INDEX IF NOT EXISTS edge_hive_time ON edge_verdicts(hive_id,recorded_at);
+ALTER TABLE iot_microphones ADD COLUMN dev_eui TEXT CHECK(dev_eui IS NULL OR (length(dev_eui)=16 AND dev_eui NOT GLOB '*[^0-9a-f]*'));
+CREATE UNIQUE INDEX IF NOT EXISTS mic_dev_eui ON iot_microphones(dev_eui);
+PRAGMA user_version = 5;
 `;

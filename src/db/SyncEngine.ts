@@ -6,6 +6,13 @@ import {
   type EntityMap,
   type Table,
 } from "./types";
+
+/** The signed-in account is not the one this local database belongs to. */
+export const ACCOUNT_MISMATCH =
+  "Inicia sesión con la cuenta de esta base local";
+/** Ends the error of a sync where some records could not be sent. */
+export const RETRIES_ALONE = "se reintentará automáticamente";
+
 export interface RemotePort {
   identity(): Promise<string | null>;
   clock(): Promise<string>;
@@ -82,15 +89,27 @@ export class SyncEngine {
     });
     return this.running;
   }
+  /**
+   * What the pull-to-refresh asks for. A run already under way may have read a
+   * table before the newest rows arrived, so one more follows it.
+   */
+  syncNow(): Promise<void> {
+    const current = this.running;
+    if (!current) return this.sync();
+    return current.catch(() => {}).then(() => this.sync());
+  }
   private async run() {
     if (!this.online || this.stopped) {
       this.update({ status: "offline" });
       return;
     }
-    this.update({ status: "syncing", error: null });
+    // A routine run that follows a good one says nothing until it ends: every
+    // change of state redraws the whole app.
+    if (this.state.status !== "idle")
+      this.update({ status: "syncing", error: null });
     try {
       if ((await this.remote.identity()) !== this.owner)
-        throw new Error("Inicia sesión con la cuenta de esta base local");
+        throw new Error(ACCOUNT_MISMATCH);
       await this.local.recoverQueue();
       const failures = await this.pushLocalChanges();
       if (this.stopped || !this.online) {
@@ -100,7 +119,7 @@ export class SyncEngine {
       await this.pullRemoteChanges(await this.local.checkpoint());
       if (failures)
         throw new Error(
-          `${failures} registros pendientes; se reintentará automáticamente`,
+          `${failures} registros pendientes; ${RETRIES_ALONE}`,
         );
       this.update({ status: "idle", lastSyncedAt: this.now().toISOString() });
     } catch (error) {
@@ -145,14 +164,28 @@ export class SyncEngine {
     const since = lastPulledAt
       ? new Date(Date.parse(lastPulledAt) - 120_000).toISOString()
       : null;
-    for (const table of TABLES) {
+    const going = () => {
+      if (this.stopped || !this.online)
+        throw new Error("Conexión interrumpida durante descarga");
+    };
+    going();
+    // The first page of every table is asked for at once (waiting for one before
+    // asking for the next made every refresh slow). They are still saved in the
+    // order of TABLES: a row never lands before the one it belongs to.
+    const first = TABLES.map((table) => {
+      const page = this.remote.page(table, since, until, 0);
+      // Awaited below in turn: one failing early must not go unheard meanwhile.
+      page.catch(() => {});
+      return page;
+    });
+    for (const [index, table] of TABLES.entries()) {
+      let rows = await first[index]!;
       for (let offset = 0; ;) {
-        if (this.stopped || !this.online)
-          throw new Error("Conexión interrumpida durante descarga");
-        const rows = await this.remote.page(table, since, until, offset);
-        await this.local.applyRemote(table, rows);
+        going();
+        if (rows.length) await this.local.applyRemote(table, rows);
         if (rows.length < 200) break;
         offset += rows.length;
+        rows = await this.remote.page(table, since, until, offset);
       }
     }
     await this.local.setCheckpoint(until);

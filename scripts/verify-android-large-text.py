@@ -26,14 +26,14 @@ def intersects(a, b):
     return max(a[0], b[0]) < min(a[2], b[2]) and max(a[1], b[1]) < min(a[3], b[3])
 
 
-sync = unique("content-desc", "Ver estado de sincronización")
-for label in ["Apisense", "Apiario"]:
+sync = unique("content-desc", "Demo")
+for label in ["Anotar"]:
     if intersects(bounds(unique("text", label)), bounds(sync)):
-        raise SystemExit(f"Large-text header overlaps sync action: {label}")
+        raise SystemExit(f"Large-text header overlaps the status badge: {label}")
 
 controls = []
 selected = 0
-for label in ["Inicio", "Acústica", "Diagnóstico", "Ajustes"]:
+for label in ["Inicio", "Colmenas", "Ajustes"]:
     node = unique("resource-id", f"nav-{label}")
     if node.get("content-desc") != label or node.get("clickable") != "true" or node.get("enabled") != "true" or node.get("focusable") != "true":
         raise SystemExit(f"Native navigation label/action missing: {label}")
@@ -45,7 +45,7 @@ for label in ["Inicio", "Acústica", "Diagnóstico", "Ajustes"]:
 if selected != 1:
     raise SystemExit("Exactly one native navigation item must be selected")
 
-save = unique("content-desc", "Guardar inspección")
+save = unique("content-desc", "Guardar")
 left, top, right, bottom = bounds(save)
 if bottom-top < 52*density-1 or save.get("enabled") != "true" or save.get("clickable") != "true":
     raise SystemExit("Large-text save action lost its native touch target/state")

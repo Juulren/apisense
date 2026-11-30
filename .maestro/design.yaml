@@ -15,10 +15,7 @@ name: Pantallas Android con datos sintéticos y tema explícito
 - openLink: apisense:///
 - scrollUntilVisible:
     element:
-      text: "Comenzar"
-- takeScreenshot: .artifacts/design/${THEME_KEY}/01-welcome
-- tapOn: "Comenzar"
-- assertVisible: "Bienvenido de nuevo"
+      id: login-email
 - takeScreenshot: .artifacts/design/${THEME_KEY}/02-login
 - tapOn:
     id: login-email
@@ -28,19 +25,21 @@ name: Pantallas Android con datos sintéticos y tema explícito
 - hideKeyboard
 - scrollUntilVisible:
     element:
-      text: "Entrar al Apiario"
-- tapOn: "Entrar al Apiario"
+      id: login-submit
+- tapOn:
+    id: login-submit
 - scrollUntilVisible:
     element:
-      text: "La contraseña debe tener al menos 8 caracteres"
+      text: "Escribe tu contraseña"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/02-login-validation
 - openLink: apisense:///
 - scrollUntilVisible:
     element:
-      text: "Explorar demo local"
-- tapOn: "Explorar demo local"
+      id: login-demo
+- tapOn:
+    id: login-demo
 - extendedWaitUntil:
-    visible: "Datos de demostración · Sin envío a nube"
+    visible: "Anotar"
     timeout: 60000
 # The workspace restores its own preference. Set it explicitly after loading.
 - openLink: apisense:///ui-catalog
@@ -49,25 +48,22 @@ name: Pantallas Android con datos sintéticos y tema explícito
       text: "${THEME_LABEL}"
 - tapOn: "${THEME_LABEL}"
 - openLink: apisense:///dashboard
-- assertVisible: "Estado por Colmena"
+- scrollUntilVisible:
+    element:
+      text: "Sin avisos del nodo"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/03-dashboard
 - openLink: apisense:///hives
-- assertVisible: "Mis colmenas"
+- assertVisible: "Buscar colmena"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/04-hives
 - openLink: apisense:///hive/00000000-0000-4000-8000-000000000101
 - assertVisible: "Colmena 01"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/05-hive
-- openLink: apisense:///monitor?hiveId=00000000-0000-4000-8000-000000000101
-- assertVisible: "Monitoreo acústico"
-- takeScreenshot: .artifacts/design/${THEME_KEY}/06-monitor
-- openLink: apisense:///history
-- assertVisible: "Historial de resúmenes"
-- takeScreenshot: .artifacts/design/${THEME_KEY}/07-history
 - openLink: apisense:///pairing?hiveId=00000000-0000-4000-8000-000000000101
-- assertVisible: "Micrófonos IoT"
+- assertVisible: "Nodo de la colmena"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/08-pairing
 - openLink: apisense:///inspection?hiveId=00000000-0000-4000-8000-000000000101
-- assertVisible: "Anotar inspección"
+- assertVisible:
+    id: inspection-notes
 - takeScreenshot: .artifacts/design/${THEME_KEY}/09-inspection
 - tapOn:
     id: inspection-notes
@@ -75,7 +71,7 @@ name: Pantallas Android con datos sintéticos y tema explícito
 - takeScreenshot: .artifacts/design/${THEME_KEY}/09-inspection-keyboard
 - hideKeyboard
 - openLink: apisense:///settings
-- assertVisible: "Ajustes y configuración"
+- assertVisible: "Apariencia"
 - takeScreenshot: .artifacts/design/${THEME_KEY}/10-settings
 - openLink: apisense:///ui-catalog
 - scrollUntilVisible:
@@ -90,7 +86,8 @@ name: Pantallas Android con datos sintéticos y tema explícito
       text: "Salir de la demo"
 - tapOn: "Salir de la demo"
 - extendedWaitUntil:
-    visible: "Comenzar"
+    visible:
+      id: login-email
     timeout: 30000
 # Leave an account-free control surface for the native bounds regression.
 - openLink: apisense:///ui-catalog

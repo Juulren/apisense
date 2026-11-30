@@ -18,8 +18,7 @@ if platform == "android":
     forbidden = {"android.permission.RECORD_AUDIO", "android.permission.READ_EXTERNAL_STORAGE", "android.permission.WRITE_EXTERNAL_STORAGE"}
     permissions = {p.get(ns + "name") for p in root.findall("uses-permission") + root.findall("uses-permission-sdk-23")}
     assert not forbidden & permissions, "Unexpected microphone or external storage permission"
-    assert "android.permission.BLUETOOTH_SCAN" in permissions
-    assert "android.permission.BLUETOOTH_CONNECT" in permissions
+    assert not {p for p in permissions if "BLUETOOTH" in (p or "")}, "The app no longer uses Bluetooth"
 elif platform == "ios":
     with open(filename, "rb") as source:
         info = plistlib.load(source)
@@ -27,7 +26,7 @@ elif platform == "ios":
     assert info.get("UIFileSharingEnabled") is False
     assert info.get("LSSupportsOpeningDocumentsInPlace") is False
     assert "NSMicrophoneUsageDescription" not in info
-    assert info.get("NSBluetoothAlwaysUsageDescription")
+    assert "NSBluetoothAlwaysUsageDescription" not in info
 else:
     raise ValueError("Use android or ios")
 print(f"Packaged {platform} security policy: OK")
